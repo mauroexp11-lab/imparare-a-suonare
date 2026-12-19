@@ -495,7 +495,9 @@
           </div>
           <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
             <div id="piano-judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
-            <canvas id="piano-highway-canvas" class="w-full h-full block"></canvas>
+            <div id="piano-game-scroll" class="w-full h-full overflow-x-auto overflow-y-hidden scroll-smooth">
+              <canvas id="piano-highway-canvas" class="h-full block min-w-[2160px] w-full"></canvas>
+            </div>
           </div>
         </div>
       </section>
@@ -504,7 +506,7 @@
       <section id="piano-section-lessons" class="hidden space-y-4">
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div class="lg:col-span-1 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-2.5">
-            <h2 class="text-sm font-bold text-white uppercase tracking-wider mb-2">Lezioni Pianola</h2>
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider mb-2">Libreria Lezioni</h2>
             <div id="piano-lessons-list" class="space-y-2"></div>
           </div>
           <div class="lg:col-span-3 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-4">
@@ -516,17 +518,16 @@
               <div class="flex flex-wrap items-center gap-2">
                 <div class="flex items-center gap-2 bg-studio-card border border-studio-border rounded-xl px-3 py-1.5">
                   <span class="text-xs text-slate-400 font-semibold">BPM</span>
-                  <input id="piano-lesson-bpm" type="range" min="45" max="140" value="80" class="w-24 accent-cyan-400 cursor-pointer" />
+                  <input id="piano-lesson-bpm" type="range" min="45" max="150" value="80" class="w-24 accent-cyan-400 cursor-pointer" />
                   <span id="piano-lesson-bpm-val" class="text-xs font-mono text-cyan-400 w-7 text-right">80</span>
                 </div>
-                <button id="piano-lesson-play-btn" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Ascolta Sequenza</button>
-                <button id="piano-lesson-follow-btn" class="px-3.5 py-2 rounded-xl bg-studio-card border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/15 font-semibold text-sm transition cursor-pointer">🎯 Suona Sopra: OFF</button>
+                <button id="piano-lesson-play-btn" type="button" class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Ascolta Sequenza</button>
+                <button id="piano-lesson-follow-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-card border border-sky-500/40 text-sky-300 hover:bg-sky-500/15 font-semibold text-sm transition cursor-pointer">🎯 Suona Sopra: OFF</button>
               </div>
             </div>
-            <!-- Sequenza a step / note -->
-            <div id="piano-lesson-steps" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+            <div id="piano-lesson-steps" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2"></div>
             <div class="text-xs text-slate-400 flex items-center justify-between flex-wrap gap-2">
-              <span>I tasti corrispondenti si illuminano in blu direttamente sulla tastiera qui sotto.</span>
+              <span>Clicca su una nota o accordo per ascoltarlo subito.</span>
               <span id="piano-lesson-feedback" class="font-semibold text-emerald-400"></span>
             </div>
           </div>
@@ -664,24 +665,35 @@
 
         <div class="relative bg-studio-panel border border-studio-border rounded-2xl p-4 overflow-hidden">
           <div class="flex items-center justify-between mb-2">
-            <div class="text-xs font-semibold text-slate-400">Falling notes sincronizzate alla tastiera <span class="text-white">C3 – C5</span></div>
+            <div class="text-xs font-semibold text-slate-400">Falling notes sincronizzate alla tastiera <span class="text-white">C1 – C6 (61 tasti)</span></div>
             <span id="pmidi-highway-status" class="text-xs font-mono text-slate-400">In attesa di un file MIDI</span>
           </div>
           <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
             <div id="pmidi-judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
-            <canvas id="pmidi-highway-canvas" class="w-full h-full block"></canvas>
+            <div id="pmidi-scroll" class="w-full h-full overflow-x-auto overflow-y-hidden scroll-smooth">
+              <canvas id="pmidi-highway-canvas" class="h-full block min-w-[2160px] w-full"></canvas>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- TASTIERA PIANOLA INTERATTIVA (2 ottave C3 - C5) -->
+      <!-- TASTIERA PIANOLA INTERATTIVA (5 ottave C1 - C6, 61 tasti) -->
       <section class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Tastiera 2 Ottave (C3 – C5) <span class="text-[11px] font-normal text-slate-400 normal-case">(Mouse, Touch, Tastiera PC o USB/MIDI)</span></h2>
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Tastiera 5 Ottave (C1 – C6) <span class="text-[11px] font-normal text-slate-400 normal-case">(Mouse, Touch, Tastiera PC o USB/MIDI)</span></h2>
+            <div class="flex items-center gap-1" id="piano-octave-jumps">
+              <button type="button" data-jump-midi="24" class="octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-studio-card hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-studio-border cursor-pointer transition">C1</button>
+              <button type="button" data-jump-midi="36" class="octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-studio-card hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-studio-border cursor-pointer transition">C2</button>
+              <button type="button" data-jump-midi="48" class="octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 cursor-pointer transition">C3</button>
+              <button type="button" data-jump-midi="60" class="octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-studio-card hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-studio-border cursor-pointer transition">C4</button>
+              <button type="button" data-jump-midi="72" class="octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-studio-card hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-studio-border cursor-pointer transition">C5</button>
+            </div>
+          </div>
           <div id="piano-active-notes" class="text-xs font-mono text-cyan-300">Note attive: —</div>
         </div>
-        <div class="overflow-x-auto pb-2">
-          <div id="piano-keyboard" class="relative min-w-[740px] h-44 sm:h-52 flex select-none"></div>
+        <div id="piano-keyboard-scroll" class="overflow-x-auto pb-2 scroll-smooth">
+          <div id="piano-keyboard" class="relative min-w-[2160px] w-full h-44 sm:h-52 flex select-none"></div>
         </div>
       </section>
     </div>
@@ -726,7 +738,7 @@
         { id: 'ride',     name: 'Ride',       short: 'RIDE',  midi: 51, key: 'KeyT',  keyLabel: 'T',      color: 'amber',  hex: '#fcd34d' },
       ];
 
-      // 2 Ottave Pianola: C3 (48) -> C5 (72)
+      // 5 Ottave Pianola: C1 (24) -> C6 (84), 61 tasti totali
       const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
       const PIANO_KEYS = [];
       const PIANO_PC_KEYS = {
@@ -737,7 +749,7 @@
         48:'Z', 49:'S', 50:'X', 51:'D', 52:'C', 53:'V', 54:'G', 55:'B', 56:'H', 57:'N', 58:'J', 59:'M',
         60:'Q', 61:'2', 62:'W', 63:'3', 64:'E', 65:'R', 66:'5', 67:'T', 68:'6', 69:'Y', 70:'7', 71:'U', 72:'I'
       };
-      for (let m = 48; m <= 72; m++) {
+      for (let m = 24; m <= 84; m++) {
         const name = NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
         PIANO_KEYS.push({
           midi: m,
@@ -1153,12 +1165,13 @@
         const whiteKeys = PIANO_KEYS.filter(k => !k.isBlack);
         const wWidthPct = 100 / whiteKeys.length;
 
-        whiteKeys.forEach((k, idx) => {
+        whiteKeys.forEach((k) => {
           const btn = document.createElement('button');
           btn.type = 'button'; btn.dataset.pianoNote = k.midi;
-          btn.className = 'piano-white h-full flex flex-col justify-end items-center pb-2 cursor-pointer relative';
+          btn.className = 'piano-white h-full flex flex-col justify-end items-center pb-2 cursor-pointer relative shrink-0';
           btn.style.width = `${wWidthPct}%`;
-          btn.innerHTML = `<span class="text-[10px] font-bold text-slate-500">${k.keyLabel || ''}</span><span class="text-[11px] font-extrabold text-slate-800">${k.name}</span>`;
+          const isC = k.name.startsWith('C') && !k.isBlack;
+          btn.innerHTML = `<span class="text-[10px] font-bold text-slate-500">${k.keyLabel || ''}</span><span class="${isC ? 'text-[11px] font-extrabold text-cyan-800' : 'text-[10px] font-semibold text-slate-700'}">${k.name}</span>`;
           btn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPianoNote(k.midi, 0.85, 'Touch'); });
           kb.appendChild(btn);
         });
@@ -1176,6 +1189,48 @@
           kb.appendChild(btn);
         });
       }
+
+      // Sincronizzazione scroll orizzontale & jump rapido per ottava (C1..C5)
+      let isSyncingPianoScroll = false;
+      function syncPianoScroll(source) {
+        if (isSyncingPianoScroll) return;
+        isSyncingPianoScroll = true;
+        const left = source.scrollLeft;
+        ['piano-keyboard-scroll', 'piano-game-scroll', 'pmidi-scroll'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el !== source) el.scrollLeft = left;
+        });
+        setTimeout(() => { isSyncingPianoScroll = false; }, 16);
+      }
+
+      function jumpToPianoOctave(startMidi, instant = false) {
+        const kb = document.getElementById('piano-keyboard');
+        const scroller = document.getElementById('piano-keyboard-scroll');
+        if (!kb || !scroller) return;
+        const whiteKeys = PIANO_KEYS.filter(k => !k.isBlack);
+        const targetIdx = whiteKeys.findIndex(k => k.midi === startMidi);
+        if (targetIdx < 0) return;
+        const totalW = Math.max(kb.scrollWidth, 2160);
+        const left = Math.max(0, (targetIdx / whiteKeys.length) * totalW);
+        ['piano-keyboard-scroll', 'piano-game-scroll', 'pmidi-scroll'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.scrollTo({ left, behavior: instant ? 'auto' : 'smooth' });
+        });
+        document.querySelectorAll('.octave-jump-btn').forEach(btn => {
+          const on = parseInt(btn.dataset.jumpMidi, 10) === startMidi;
+          btn.className = on
+            ? 'octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 cursor-pointer transition'
+            : 'octave-jump-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-studio-card hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-studio-border cursor-pointer transition';
+        });
+      }
+
+      ['piano-keyboard-scroll', 'piano-game-scroll', 'pmidi-scroll'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('scroll', () => syncPianoScroll(el), { passive: true });
+      });
+      document.querySelectorAll('.octave-jump-btn').forEach(btn => {
+        btn.addEventListener('click', () => jumpToPianoOctave(parseInt(btn.dataset.jumpMidi, 10)));
+      });
 
       function triggerPianoNote(midi, velocity = 0.85, source = 'Touch') {
         playPianoSound(midi, velocity);
@@ -1446,7 +1501,7 @@
       let pScore = 0, pCombo = 0, pTotal = 0, pGood = 0;
 
       function resizePianoCanvas() {
-        const r = pCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const r = pCanvas.getBoundingClientRect(); if (!r.width || !r.height) return;
         const dpr = window.devicePixelRatio || 1; pCanvas.width = r.width * dpr; pCanvas.height = r.height * dpr;
         pCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPianoHighway(0);
       }
@@ -1741,7 +1796,7 @@
       let pmScore = 0, pmCombo = 0, pmTotal = 0, pmGood = 0;
 
       function resizePianoMidiCanvas() {
-        const r = pmCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const r = pmCanvas.getBoundingClientRect(); if (!r.width || !r.height) return;
         const dpr = window.devicePixelRatio || 1; pmCanvas.width = r.width * dpr; pmCanvas.height = r.height * dpr;
         pmCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPianoHighway(pMidiTime, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed);
       }
@@ -1753,10 +1808,10 @@
         pMidiNotes = []; let mx = 0;
         pMidiData.notes.forEach(n => {
           if (n.ch !== ch) return;
-          // Riporta note fuori dal range C3-C5 nell'ottava visibile
+          // Riporta note fuori dal range C1-C6 nell'ottava visibile
           let midi = n.note;
-          while (midi < 48) midi += 12;
-          while (midi > 72) midi -= 12;
+          while (midi < 24) midi += 12;
+          while (midi > 84) midi -= 12;
           const t = n.timeMs + 1200; if (t > mx) mx = t;
           pMidiNotes.push({ midi, time: t, velocity: Math.max(0.15, n.vel / 127), judged: false, guidePlayed: false });
         });
@@ -1847,6 +1902,7 @@
         buildDrumGameNotes();
         buildPianoGameNotes();
         updateThemeAndTabs();
+        setTimeout(() => jumpToPianoOctave(48, true), 50);
       });
     })();
   </script>
