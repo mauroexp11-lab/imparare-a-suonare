@@ -1739,9 +1739,18 @@
       }
       function drumMidiLoop(ts) {
         if (!drumMidiPlaying) return;
-        dMidiTime += (ts - dMidiLast) * dMidiSpeed; dMidiLast = ts;
+        if (!dMidiLast) dMidiLast = ts;
+        const dt = Math.min(120, Math.max(0, ts - dMidiLast));
+        dMidiTime += dt * dMidiSpeed; dMidiLast = ts;
         dMidiNotes.forEach(n => {
-          if (!n.guidePlayed && dMidiTime >= n.time) { n.guidePlayed = true; if (dMidiGuide) playDrumSound(n.padId, n.velocity * 0.72); }
+          if (!n.guidePlayed && dMidiTime >= n.time) {
+            n.guidePlayed = true;
+            if (dMidiGuide) {
+              playDrumSound(n.padId, n.velocity * 0.72);
+              const padEl = document.querySelector(`[data-pad="${n.padId}"]`);
+              if (padEl) { padEl.classList.add('hit'); setTimeout(() => padEl.classList.remove('hit'), 100); }
+            }
+          }
           if (!n.judged && dMidiTime - n.time > 220) { n.judged = true; dmTotal++; dmCombo = 0; }
         });
         document.getElementById('midi-time-current').textContent = fmtTime(dMidiTime);
@@ -1751,7 +1760,7 @@
         dMidiRaf = requestAnimationFrame(drumMidiLoop);
       }
       function stopDrumMidi(reset = true) {
-        drumMidiPlaying = false; dMidiPaused = false; if (dMidiRaf) cancelAnimationFrame(dMidiRaf);
+        drumMidiPlaying = false; dMidiPaused = false; dMidiLast = 0; if (dMidiRaf) cancelAnimationFrame(dMidiRaf);
         if (reset) { dMidiTime = 0; document.getElementById('midi-time-current').textContent = '00:00'; document.getElementById('midi-seek-bar').value = 0; dMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); drawDrumHighway(0, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed); }
       }
       function handleDrumMidiFile(file) {
@@ -1778,8 +1787,10 @@
       document.getElementById('midi-speed').addEventListener('input', e => { dMidiSpeed = e.target.value / 100; document.getElementById('midi-speed-val').textContent = `${e.target.value}%`; });
       document.getElementById('midi-play-btn').addEventListener('click', () => {
         if (!dMidiData || !dMidiNotes.length) { showToast('Carica prima un file MIDI!', 'warn'); return; }
-        ensureAudio(); if (!dMidiPaused) { dMidiTime = 0; dMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
-        drumMidiPlaying = true; dMidiPaused = false; dMidiLast = performance.now(); dMidiRaf = requestAnimationFrame(drumMidiLoop);
+        ensureAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if (!dMidiPaused) { dMidiTime = 0; dMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
+        drumMidiPlaying = true; dMidiPaused = false; dMidiLast = 0; dMidiRaf = requestAnimationFrame(drumMidiLoop);
       });
       document.getElementById('midi-pause-btn').addEventListener('click', () => { if (!drumMidiPlaying) return; drumMidiPlaying = false; dMidiPaused = true; cancelAnimationFrame(dMidiRaf); });
       document.getElementById('midi-stop-btn').addEventListener('click', () => stopDrumMidi(true));
@@ -1834,9 +1845,18 @@
       }
       function pianoMidiLoop(ts) {
         if (!pianoMidiPlaying) return;
-        pMidiTime += (ts - pMidiLast) * pMidiSpeed; pMidiLast = ts;
+        if (!pMidiLast) pMidiLast = ts;
+        const dt = Math.min(120, Math.max(0, ts - pMidiLast));
+        pMidiTime += dt * pMidiSpeed; pMidiLast = ts;
         pMidiNotes.forEach(n => {
-          if (!n.guidePlayed && pMidiTime >= n.time) { n.guidePlayed = true; if (pMidiGuide) playPianoSound(n.midi, n.velocity * 0.72, 0.45); }
+          if (!n.guidePlayed && pMidiTime >= n.time) {
+            n.guidePlayed = true;
+            if (pMidiGuide) {
+              playPianoSound(n.midi, n.velocity * 0.72, 0.45);
+              const keyEl = document.querySelector(`[data-piano-note="${n.midi}"]`);
+              if (keyEl) { keyEl.classList.add('guide'); setTimeout(() => keyEl.classList.remove('guide'), 220); }
+            }
+          }
           if (!n.judged && pMidiTime - n.time > 230) { n.judged = true; pmTotal++; pmCombo = 0; }
         });
         document.getElementById('pmidi-time-current').textContent = fmtTime(pMidiTime);
@@ -1846,7 +1866,7 @@
         pMidiRaf = requestAnimationFrame(pianoMidiLoop);
       }
       function stopPianoMidi(reset = true) {
-        pianoMidiPlaying = false; pMidiPaused = false; if (pMidiRaf) cancelAnimationFrame(pMidiRaf);
+        pianoMidiPlaying = false; pMidiPaused = false; pMidiLast = 0; if (pMidiRaf) cancelAnimationFrame(pMidiRaf);
         if (reset) { pMidiTime = 0; document.getElementById('pmidi-time-current').textContent = '00:00'; document.getElementById('pmidi-seek-bar').value = 0; pMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); drawPianoHighway(0, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed); }
       }
       function handlePianoMidiFile(file) {
@@ -1873,8 +1893,10 @@
       document.getElementById('pmidi-speed').addEventListener('input', e => { pMidiSpeed = e.target.value / 100; document.getElementById('pmidi-speed-val').textContent = `${e.target.value}%`; });
       document.getElementById('pmidi-play-btn').addEventListener('click', () => {
         if (!pMidiData || !pMidiNotes.length) { showToast('Carica prima un file MIDI!', 'warn'); return; }
-        ensureAudio(); if (!pMidiPaused) { pMidiTime = 0; pMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
-        pianoMidiPlaying = true; pMidiPaused = false; pMidiLast = performance.now(); pMidiRaf = requestAnimationFrame(pianoMidiLoop);
+        ensureAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if (!pMidiPaused) { pMidiTime = 0; pMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
+        pianoMidiPlaying = true; pMidiPaused = false; pMidiLast = 0; pMidiRaf = requestAnimationFrame(pianoMidiLoop);
       });
       document.getElementById('pmidi-pause-btn').addEventListener('click', () => { if (!pianoMidiPlaying) return; pianoMidiPlaying = false; pMidiPaused = true; cancelAnimationFrame(pMidiRaf); });
       document.getElementById('pmidi-stop-btn').addEventListener('click', () => stopPianoMidi(true));
