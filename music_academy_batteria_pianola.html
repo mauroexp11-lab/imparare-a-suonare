@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Academy - Batteria & Pianola</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            studio: {
+              bg: '#090b10',
+              panel: '#11151f',
+              card: '#161b28',
+              border: '#242c40'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at 20% 0%, #161d31 0%, #090b10 45%, #06070a 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Effetti pad batteria */
+    .drum-pad {
+      transition: transform 0.06s ease, box-shadow 0.08s ease, border-color 0.08s ease, background-color 0.08s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .drum-pad:active,
+    .drum-pad.hit { transform: scale(0.95); }
+    .pad-cyan.hit {
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.75), inset 0 0 18px rgba(34, 211, 238, 0.35);
+      border-color: #22d3ee !important;
+      background-color: rgba(34, 211, 238, 0.18) !important;
+    }
+    .pad-amber.hit {
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.75), inset 0 0 18px rgba(251, 191, 36, 0.35);
+      border-color: #fbbf24 !important;
+      background-color: rgba(251, 191, 36, 0.18) !important;
+    }
+    .pad-purple.hit {
+      box-shadow: 0 0 28px rgba(192, 132, 252, 0.75), inset 0 0 18px rgba(192, 132, 252, 0.35);
+      border-color: #c084fc !important;
+      background-color: rgba(192, 132, 252, 0.18) !important;
+    }
+
+    /* Tastiera Pianola */
+    .piano-white {
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-radius: 0 0 10px 10px;
+      transition: transform 0.05s ease, background 0.06s ease, box-shadow 0.06s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .piano-white.active,
+    .piano-white:active {
+      background: linear-gradient(180deg, #bae6fd 0%, #22d3ee 100%);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.65), inset 0 -3px 8px rgba(2, 132, 199, 0.35);
+      transform: translateY(2px);
+    }
+    .piano-white.guide {
+      background: linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 100%);
+      box-shadow: inset 0 -4px 0 #0284c7;
+    }
+    .piano-black {
+      background: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 0 0 7px 7px;
+      transition: transform 0.05s ease, background 0.06s ease, box-shadow 0.06s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      z-index: 20;
+    }
+    .piano-black.active,
+    .piano-black:active {
+      background: linear-gradient(180deg, #06b6d4 0%, #0e7490 100%);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.8);
+      transform: translateY(2px);
+    }
+    .piano-black.guide {
+      background: linear-gradient(180deg, #0369a1 0%, #0c4a6e 100%);
+      border-color: #38bdf8;
+    }
+
+    @keyframes beatPulse {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+    .pulse-ring { animation: beatPulse 0.35s ease-out forwards; }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -32px) scale(1.08); }
+    }
+    .feedback-pop { animation: floatUp 0.55s ease-out forwards; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0d1018; }
+    ::-webkit-scrollbar-thumb { background: #2a334a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4766; }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- Toast non invasivo -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header Principale -->
+  <header class="sticky top-0 z-40 bg-studio-panel/90 backdrop-blur-md border-b border-studio-border">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Logo -->
+      <div class="flex items-center gap-3">
+        <div id="logo-ring" class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-cyan-400 p-[2px] shadow-lg shadow-amber-500/20">
+          <div class="w-full h-full bg-studio-bg rounded-[10px] flex items-center justify-center text-lg">
+            🎵
+          </div>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-none">
+            Music <span id="brand-accent" class="text-amber-400">Academy</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium mt-0.5">Batteria &amp; Pianola • USB/MIDI Gratuito</p>
+        </div>
+      </div>
+
+      <!-- Switcher Sezione Principale: Batteria / Pianola -->
+      <div class="flex items-center gap-1.5 bg-studio-card p-1 rounded-2xl border border-studio-border">
+        <button id="inst-tab-drums" data-instrument="drums" class="inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm">
+          🥁 Batteria (E-Drum)
+        </button>
+        <button id="inst-tab-piano" data-instrument="piano" class="inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-white border border-transparent">
+          🎹 Pianola (Tastiera)
+        </button>
+      </div>
+
+      <!-- Controlli MIDI Condivisi -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-studio-card border border-studio-border text-xs font-medium text-slate-300">
+          <span id="midi-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="midi-status-text" class="truncate max-w-[140px] sm:max-w-[200px]">Nessun dispositivo</span>
+        </div>
+
+        <button id="btn-connect-midi" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-amber-500/20 cursor-pointer">
+          Connetti USB/MIDI
+        </button>
+
+        <button id="btn-open-map" class="px-3.5 py-1.5 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer">
+          ⚙ Mappatura MIDI
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra Modalità (comune per entrambe le sezioni) -->
+    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
+      <button data-mode="game" class="mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-amber-500/15 text-amber-300 border border-amber-500/40">
+        🎮 Gioco a Tempo
+      </button>
+      <button data-mode="lessons" class="mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-studio-card text-slate-400 border border-studio-border hover:text-white">
+        📘 Lezioni Guidate
+      </button>
+      <button data-mode="free" class="mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-studio-card text-slate-400 border border-studio-border hover:text-white">
+        🎛 Strumento Libero
+      </button>
+      <button data-mode="midi" class="mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-studio-card text-slate-400 border border-studio-border hover:text-white">
+        📂 Carica MIDI
+      </button>
+      <div class="ml-auto hidden md:flex items-center gap-2 text-xs text-slate-400">
+        <span>Ultimo input:</span>
+        <span id="last-hit-info" class="px-2 py-0.5 rounded bg-studio-card border border-studio-border font-mono text-amber-300">—</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenuto Principale -->
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- =================================================================== -->
+    <!-- ===================== SEZIONE A: BATTERIA ========================= -->
+    <!-- =================================================================== -->
+    <div id="instrument-drums" class="space-y-5">
+
+      <!-- DRUMS: Gioco a Tempo -->
+      <section id="drums-section-game" class="space-y-4">
+        <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Pattern / Brano</label>
+              <select id="game-pattern-select" class="bg-studio-card border border-studio-border rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="rock">Rock Base 4/4</option>
+                <option value="boombap">Hip-Hop / Boom Bap</option>
+                <option value="disco">Pop / Disco (4 on the floor)</option>
+                <option value="fill">Fill Base sui Tom</option>
+              </select>
+            </div>
+            <div class="w-40">
+              <div class="flex justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
+                <span>BPM</span>
+                <span id="game-bpm-val" class="text-amber-400 font-mono">90</span>
+              </div>
+              <input id="game-bpm" type="range" min="50" max="180" value="90" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+            <div class="flex items-center gap-2 pt-4">
+              <button id="game-play-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Play</button>
+              <button id="game-restart-btn" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 font-semibold text-sm transition cursor-pointer">↺ Riavvia</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 sm:gap-5">
+            <div class="text-center">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Punteggio</div>
+              <div id="stat-score" class="text-xl font-extrabold font-mono text-white">0</div>
+            </div>
+            <div class="text-center">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Combo</div>
+              <div id="stat-combo" class="text-xl font-extrabold font-mono text-amber-400">0x</div>
+            </div>
+            <div class="text-center">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Precisione</div>
+              <div id="stat-acc" class="text-xl font-extrabold font-mono text-emerald-400">100%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative bg-studio-panel border border-studio-border rounded-2xl p-4 overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-xs font-semibold text-slate-400 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+              Colpisci i pad quando le note raggiungono la <span class="text-white">Linea Target</span>
+            </div>
+            <div id="game-beat-indicator" class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+            </div>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
+            <div id="judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+            <canvas id="highway-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- DRUMS: Lezioni Guidate -->
+      <section id="drums-section-lessons" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div class="lg:col-span-1 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-2.5">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider mb-2">Libreria Groove</h2>
+            <div id="lessons-list" class="space-y-2"></div>
+          </div>
+          <div class="lg:col-span-3 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="lesson-title" class="text-xl font-extrabold text-white">Rock Base 4/4</h2>
+                <p id="lesson-desc" class="text-sm text-slate-400 mt-1 max-w-2xl"></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2 bg-studio-card border border-studio-border rounded-xl px-3 py-1.5">
+                  <span class="text-xs text-slate-400 font-semibold">BPM</span>
+                  <input id="lesson-bpm" type="range" min="50" max="150" value="85" class="w-24 accent-amber-400 cursor-pointer" />
+                  <span id="lesson-bpm-val" class="text-xs font-mono text-amber-400 w-7 text-right">85</span>
+                </div>
+                <button id="lesson-play-btn" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Ascolta Loop</button>
+                <button id="lesson-follow-btn" class="px-3.5 py-2 rounded-xl bg-studio-card border border-purple-500/40 text-purple-300 hover:bg-purple-500/15 font-semibold text-sm transition cursor-pointer">🎯 Suona Sopra: OFF</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto pb-2">
+              <div id="sequencer-grid" class="min-w-[680px] space-y-1.5"></div>
+            </div>
+            <div class="text-xs text-slate-400 flex items-center justify-between flex-wrap gap-2">
+              <span>Clicca qualsiasi cella per personalizzare la griglia a 16 sedicesimi.</span>
+              <span id="lesson-hit-feedback" class="font-semibold text-emerald-400"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DRUMS: Strumento Libero -->
+      <section id="drums-section-free" class="hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="relative w-12 h-12 rounded-full bg-studio-card border border-studio-border flex items-center justify-center">
+                <div id="metro-pulse-ring" class="absolute inset-0 rounded-full border-2 border-amber-400 opacity-0 pointer-events-none"></div>
+                <span id="metro-beat-num" class="text-lg font-extrabold font-mono text-amber-400">1</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Metronomo Batteria</h3>
+                <div class="flex items-center gap-2 mt-1">
+                  <input id="metro-bpm" type="range" min="40" max="220" value="100" class="w-28 accent-amber-400 cursor-pointer" />
+                  <span id="metro-bpm-val" class="text-xs font-mono text-amber-300 w-14">100 BPM</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5 text-xs text-slate-300">
+                <label for="metro-vol">Vol</label>
+                <input id="metro-vol" type="range" min="0" max="1" step="0.05" value="0.6" class="w-16 accent-slate-300 cursor-pointer" />
+              </div>
+              <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input id="metro-accent" type="checkbox" checked class="accent-amber-400" /> Accento 1
+              </label>
+              <button id="metro-toggle-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">▶ Start</button>
+            </div>
+          </div>
+
+          <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Registratore Loop Batteria</h3>
+              <p id="rec-status" class="text-xs text-slate-400 mt-0.5">Pronto • 0 colpi registrati</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="rec-bars" class="bg-studio-card border border-studio-border rounded-xl px-2.5 py-2 text-xs text-white">
+                <option value="1">1 Battuta</option>
+                <option value="2" selected>2 Battute</option>
+                <option value="4">4 Battute</option>
+              </select>
+              <button id="rec-record-btn" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition cursor-pointer">● Registra</button>
+              <button id="rec-play-btn" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-emerald-400 font-bold text-xs transition cursor-pointer">▶ Riproduci</button>
+              <button id="rec-clear-btn" class="px-3 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-300 text-xs transition cursor-pointer">Svuota</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-studio-panel border border-studio-border rounded-2xl px-4 py-3 flex items-center gap-4">
+          <span class="text-xs font-semibold text-slate-400 whitespace-nowrap">Velocity Dinamica:</span>
+          <div class="flex-1 h-3 rounded-full bg-studio-card border border-studio-border overflow-hidden">
+            <div id="velocity-bar" class="h-full w-0 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 transition-all duration-75"></div>
+          </div>
+          <span id="velocity-val" class="text-xs font-mono text-white w-10 text-right">0</span>
+        </div>
+      </section>
+
+      <!-- DRUMS: Carica MIDI -->
+      <section id="drums-section-midi" class="hidden space-y-4">
+        <div id="midi-dropzone" class="bg-studio-panel border-2 border-dashed border-studio-border hover:border-amber-400/60 rounded-2xl p-6 text-center transition cursor-pointer">
+          <input id="midi-file-input" type="file" accept=".mid,.midi" class="hidden" />
+          <div class="flex flex-col items-center justify-center gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-2xl">📂</div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Trascina qui un file <span class="text-amber-400">.mid / .midi</span> per la Batteria</h2>
+            <p class="text-xs text-slate-400 max-w-xl">Parser binario SMF (0 e 1). Rileva automaticamente il canale batteria (CH 10) e rispetta le tue mappature MIDI Learn.</p>
+            <button id="midi-browse-btn" type="button" class="mt-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">Seleziona File MIDI</button>
+          </div>
+        </div>
+
+        <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 min-w-[260px]">
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">File</div>
+                <div id="midi-meta-name" class="text-xs font-bold text-white truncate mt-0.5">Nessun file</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Note Batteria</div>
+                <div id="midi-meta-notes" class="text-xs font-bold font-mono text-amber-400 mt-0.5">0</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Durata</div>
+                <div id="midi-meta-duration" class="text-xs font-bold font-mono text-white mt-0.5">00:00</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">BPM Rilevato</div>
+                <div id="midi-meta-bpm" class="text-xs font-bold font-mono text-purple-400 mt-0.5">—</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Canale</label>
+                <select id="midi-channel-select" class="bg-studio-card border border-studio-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                  <option value="auto">Auto (CH 10 Batteria)</option>
+                </select>
+              </div>
+              <div class="w-36">
+                <div class="flex justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
+                  <span>Velocità</span>
+                  <span id="midi-speed-val" class="text-amber-400 font-mono">100%</span>
+                </div>
+                <input id="midi-speed" type="range" min="50" max="125" step="5" value="100" class="w-full accent-amber-400 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-studio-border">
+            <div class="flex items-center gap-2">
+              <button id="midi-play-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">▶ Play</button>
+              <button id="midi-pause-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-amber-300 font-semibold text-xs sm:text-sm transition cursor-pointer">❚❚ Pausa</button>
+              <button id="midi-stop-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer">■ Stop</button>
+              <button id="midi-guide-btn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-200 hover:bg-amber-500/30 font-semibold text-xs sm:text-sm transition cursor-pointer">🔊 Guida Audio: ON</button>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Punteggio</div><div id="midi-stat-score" class="text-base font-extrabold font-mono text-white">0</div></div>
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Combo</div><div id="midi-stat-combo" class="text-base font-extrabold font-mono text-amber-400">0x</div></div>
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Precisione</div><div id="midi-stat-acc" class="text-base font-extrabold font-mono text-emerald-400">100%</div></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span id="midi-time-current" class="text-xs font-mono text-slate-400 w-11">00:00</span>
+            <input id="midi-seek-bar" type="range" min="0" max="100" value="0" step="0.1" class="flex-1 accent-amber-400 cursor-pointer" />
+            <span id="midi-time-total" class="text-xs font-mono text-slate-400 w-11 text-right">00:00</span>
+          </div>
+        </div>
+
+        <div class="relative bg-studio-panel border border-studio-border rounded-2xl p-4 overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-xs font-semibold text-slate-400">Suona i pad quando le note raggiungono la <span class="text-white">Linea Target</span></div>
+            <span id="midi-highway-status" class="text-xs font-mono text-slate-400">In attesa di un file MIDI</span>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
+            <div id="midi-judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+            <canvas id="midi-highway-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- KIT BATTERIA VISIVO -->
+      <section class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Kit Batteria Elettronica <span class="text-[11px] font-normal text-slate-400 normal-case">(Mouse, Touch, Tastiera o USB/MIDI)</span></h2>
+          <div class="flex items-center gap-3 text-[11px] text-slate-400">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Cassa / Rullante</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Piatti</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>Tom</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5 sm:gap-3" id="drum-kit-grid"></div>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ===================== SEZIONE B: PIANOLA ========================== -->
+    <!-- =================================================================== -->
+    <div id="instrument-piano" class="hidden space-y-5">
+
+      <!-- PIANOLA: Gioco a Tempo -->
+      <section id="piano-section-game" class="space-y-4">
+        <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Esercizio / Brano</label>
+              <select id="piano-game-select" class="bg-studio-card border border-studio-border rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+                <option value="cmajor">Scala di Do Maggiore</option>
+                <option value="chords">Accordi Base (C - G - Am - F)</option>
+                <option value="arpeggio">Arpeggio Pop</option>
+                <option value="ode">Ode to Joy (Melodia)</option>
+              </select>
+            </div>
+            <div class="w-40">
+              <div class="flex justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
+                <span>BPM</span>
+                <span id="piano-game-bpm-val" class="text-cyan-400 font-mono">85</span>
+              </div>
+              <input id="piano-game-bpm" type="range" min="45" max="150" value="85" class="w-full accent-cyan-400 cursor-pointer" />
+            </div>
+            <div class="flex items-center gap-2 pt-4">
+              <button id="piano-game-play-btn" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Play</button>
+              <button id="piano-game-restart-btn" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 font-semibold text-sm transition cursor-pointer">↺ Riavvia</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 sm:gap-5">
+            <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Punteggio</div><div id="piano-stat-score" class="text-xl font-extrabold font-mono text-white">0</div></div>
+            <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Combo</div><div id="piano-stat-combo" class="text-xl font-extrabold font-mono text-cyan-400">0x</div></div>
+            <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Precisione</div><div id="piano-stat-acc" class="text-xl font-extrabold font-mono text-emerald-400">100%</div></div>
+          </div>
+        </div>
+
+        <div class="relative bg-studio-panel border border-studio-border rounded-2xl p-4 overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-xs font-semibold text-slate-400 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+              Suona i tasti quando le note raggiungono la <span class="text-white">Linea Target</span> in basso
+            </div>
+            <div id="piano-beat-indicator" class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+            </div>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
+            <div id="piano-judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+            <canvas id="piano-highway-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- PIANOLA: Lezioni Guidate -->
+      <section id="piano-section-lessons" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div class="lg:col-span-1 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-2.5">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider mb-2">Lezioni Pianola</h2>
+            <div id="piano-lessons-list" class="space-y-2"></div>
+          </div>
+          <div class="lg:col-span-3 bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="piano-lesson-title" class="text-xl font-extrabold text-white">Scala di Do Maggiore</h2>
+                <p id="piano-lesson-desc" class="text-sm text-slate-400 mt-1 max-w-2xl"></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2 bg-studio-card border border-studio-border rounded-xl px-3 py-1.5">
+                  <span class="text-xs text-slate-400 font-semibold">BPM</span>
+                  <input id="piano-lesson-bpm" type="range" min="45" max="140" value="80" class="w-24 accent-cyan-400 cursor-pointer" />
+                  <span id="piano-lesson-bpm-val" class="text-xs font-mono text-cyan-400 w-7 text-right">80</span>
+                </div>
+                <button id="piano-lesson-play-btn" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition cursor-pointer">▶ Ascolta Sequenza</button>
+                <button id="piano-lesson-follow-btn" class="px-3.5 py-2 rounded-xl bg-studio-card border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/15 font-semibold text-sm transition cursor-pointer">🎯 Suona Sopra: OFF</button>
+              </div>
+            </div>
+            <!-- Sequenza a step / note -->
+            <div id="piano-lesson-steps" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+            <div class="text-xs text-slate-400 flex items-center justify-between flex-wrap gap-2">
+              <span>I tasti corrispondenti si illuminano in blu direttamente sulla tastiera qui sotto.</span>
+              <span id="piano-lesson-feedback" class="font-semibold text-emerald-400"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PIANOLA: Strumento Libero -->
+      <section id="piano-section-free" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Timbro & Volume -->
+          <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold text-white">Sintetizzatore Polifonico</h3>
+            <div class="flex items-center gap-2">
+              <button data-voice="epiano" class="piano-voice-btn flex-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 cursor-pointer">Piano Elettrico</button>
+              <button data-voice="organ" class="piano-voice-btn flex-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-studio-card text-slate-400 border border-studio-border hover:text-white cursor-pointer">Organo</button>
+              <button data-voice="synth" class="piano-voice-btn flex-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-studio-card text-slate-400 border border-studio-border hover:text-white cursor-pointer">Synth</button>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 flex-1">
+                <span class="text-xs text-slate-400">Vol</span>
+                <input id="piano-vol" type="range" min="0.05" max="1" step="0.05" value="0.65" class="w-full accent-cyan-400 cursor-pointer" />
+              </div>
+              <button id="piano-sustain-btn" type="button" class="px-3 py-1.5 rounded-xl bg-studio-card border border-studio-border text-xs font-semibold text-slate-300 cursor-pointer">
+                Sustain: OFF
+              </button>
+            </div>
+          </div>
+
+          <!-- Metronomo Pianola -->
+          <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="relative w-11 h-11 rounded-full bg-studio-card border border-studio-border flex items-center justify-center">
+                <div id="pmetro-pulse-ring" class="absolute inset-0 rounded-full border-2 border-cyan-400 opacity-0 pointer-events-none"></div>
+                <span id="pmetro-beat-num" class="text-base font-extrabold font-mono text-cyan-400">1</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Metronomo</h3>
+                <div class="flex items-center gap-2 mt-1">
+                  <input id="pmetro-bpm" type="range" min="40" max="200" value="96" class="w-24 accent-cyan-400 cursor-pointer" />
+                  <span id="pmetro-bpm-val" class="text-xs font-mono text-cyan-300 w-14">96 BPM</span>
+                </div>
+              </div>
+            </div>
+            <button id="pmetro-toggle-btn" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition cursor-pointer">▶ Start</button>
+          </div>
+
+          <!-- Registratore Loop Pianola -->
+          <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 flex flex-col justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Registratore Loop</h3>
+              <p id="prec-status" class="text-xs text-slate-400">Pronto • 0 note registrate</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="prec-bars" class="bg-studio-card border border-studio-border rounded-xl px-2.5 py-1.5 text-xs text-white">
+                <option value="2" selected>2 Battute</option>
+                <option value="4">4 Battute</option>
+              </select>
+              <button id="prec-record-btn" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs cursor-pointer">● Registra</button>
+              <button id="prec-play-btn" class="px-3 py-1.5 rounded-xl bg-studio-card border border-studio-border text-emerald-400 font-bold text-xs cursor-pointer">▶ Play</button>
+              <button id="prec-clear-btn" class="px-2.5 py-1.5 rounded-xl bg-studio-card border border-studio-border text-slate-300 text-xs cursor-pointer">Svuota</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PIANOLA: Carica MIDI -->
+      <section id="piano-section-midi" class="hidden space-y-4">
+        <div id="pmidi-dropzone" class="bg-studio-panel border-2 border-dashed border-studio-border hover:border-cyan-400/60 rounded-2xl p-6 text-center transition cursor-pointer">
+          <input id="pmidi-file-input" type="file" accept=".mid,.midi" class="hidden" />
+          <div class="flex flex-col items-center justify-center gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-2xl">📂</div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Trascina qui un file <span class="text-cyan-400">.mid / .midi</span> per la Pianola</h2>
+            <p class="text-xs text-slate-400 max-w-xl">Esclude di default il canale 10 (batteria) e permette di scegliere qualsiasi canale melodico 1–16.</p>
+            <button id="pmidi-browse-btn" type="button" class="mt-2 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">Seleziona File MIDI</button>
+          </div>
+        </div>
+
+        <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 min-w-[260px]">
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold">File</div>
+                <div id="pmidi-meta-name" class="text-xs font-bold text-white truncate mt-0.5">Nessun file</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold">Note Pianola</div>
+                <div id="pmidi-meta-notes" class="text-xs font-bold font-mono text-cyan-400 mt-0.5">0</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold">Durata</div>
+                <div id="pmidi-meta-duration" class="text-xs font-bold font-mono text-white mt-0.5">00:00</div>
+              </div>
+              <div class="bg-studio-card border border-studio-border rounded-xl px-3 py-2">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold">BPM Rilevato</div>
+                <div id="pmidi-meta-bpm" class="text-xs font-bold font-mono text-sky-400 mt-0.5">—</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <label class="block text-[10px] uppercase text-slate-400 font-semibold mb-1">Canale Melodico</label>
+                <select id="pmidi-channel-select" class="bg-studio-card border border-studio-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+                  <option value="auto">Auto (esclude CH 10)</option>
+                </select>
+              </div>
+              <div class="w-36">
+                <div class="flex justify-between text-[10px] uppercase text-slate-400 font-semibold mb-1">
+                  <span>Velocità</span>
+                  <span id="pmidi-speed-val" class="text-cyan-400 font-mono">100%</span>
+                </div>
+                <input id="pmidi-speed" type="range" min="50" max="125" step="5" value="100" class="w-full accent-cyan-400 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-studio-border">
+            <div class="flex items-center gap-2">
+              <button id="pmidi-play-btn" type="button" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">▶ Play</button>
+              <button id="pmidi-pause-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-card border border-studio-border text-cyan-300 font-semibold text-xs sm:text-sm transition cursor-pointer">❚❚ Pausa</button>
+              <button id="pmidi-stop-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-card border border-studio-border text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer">■ Stop</button>
+              <button id="pmidi-guide-btn" type="button" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/30 font-semibold text-xs sm:text-sm transition cursor-pointer">🔊 Guida Audio: ON</button>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Punteggio</div><div id="pmidi-stat-score" class="text-base font-extrabold font-mono text-white">0</div></div>
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Combo</div><div id="pmidi-stat-combo" class="text-base font-extrabold font-mono text-cyan-400">0x</div></div>
+              <div class="text-center"><div class="text-[10px] uppercase text-slate-400 font-semibold">Precisione</div><div id="pmidi-stat-acc" class="text-base font-extrabold font-mono text-emerald-400">100%</div></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span id="pmidi-time-current" class="text-xs font-mono text-slate-400 w-11">00:00</span>
+            <input id="pmidi-seek-bar" type="range" min="0" max="100" value="0" step="0.1" class="flex-1 accent-cyan-400 cursor-pointer" />
+            <span id="pmidi-time-total" class="text-xs font-mono text-slate-400 w-11 text-right">00:00</span>
+          </div>
+        </div>
+
+        <div class="relative bg-studio-panel border border-studio-border rounded-2xl p-4 overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-xs font-semibold text-slate-400">Falling notes sincronizzate alla tastiera <span class="text-white">C3 – C5</span></div>
+            <span id="pmidi-highway-status" class="text-xs font-mono text-slate-400">In attesa di un file MIDI</span>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 rounded-xl bg-[#07090e] border border-studio-border overflow-hidden">
+            <div id="pmidi-judgment-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+            <canvas id="pmidi-highway-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TASTIERA PIANOLA INTERATTIVA (2 ottave C3 - C5) -->
+      <section class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Tastiera 2 Ottave (C3 – C5) <span class="text-[11px] font-normal text-slate-400 normal-case">(Mouse, Touch, Tastiera PC o USB/MIDI)</span></h2>
+          <div id="piano-active-notes" class="text-xs font-mono text-cyan-300">Note attive: —</div>
+        </div>
+        <div class="overflow-x-auto pb-2">
+          <div id="piano-keyboard" class="relative min-w-[740px] h-44 sm:h-52 flex select-none"></div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Modale Mappatura MIDI (indipendente per Batteria e Pianola) -->
+  <div id="midi-map-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-studio-border flex items-center justify-between">
+        <div>
+          <h3 id="map-modal-title" class="text-lg font-bold text-white">Mappatura MIDI</h3>
+          <p id="map-modal-desc" class="text-xs text-slate-400 mt-0.5">Clicca "Assegna" e colpisci il pad sulla tua batteria elettronica reale.</p>
+        </div>
+        <button id="btn-close-map" class="w-8 h-8 rounded-lg bg-studio-card hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="midi-map-list" class="p-5 overflow-y-auto space-y-2.5 flex-1"></div>
+      <div class="px-5 py-3.5 border-t border-studio-border bg-studio-card/60 flex items-center justify-between gap-2">
+        <button id="btn-reset-map" class="px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-xs font-semibold text-slate-300 cursor-pointer">Ripristina Default</button>
+        <button id="btn-done-map" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer">Salva e Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. STATO GLOBALE & DEFINIZIONI
+      // ============================================================
+      let activeInstrument = 'drums'; // 'drums' | 'piano'
+      let activeMode = 'game';        // 'game' | 'lessons' | 'free' | 'midi'
+
+      const DEFAULT_PADS = [
+        { id: 'kick',     name: 'Cassa',      short: 'KICK',  midi: 36, key: 'Space', keyLabel: 'Spazio', color: 'cyan',   hex: '#22d3ee' },
+        { id: 'snare',    name: 'Rullante',   short: 'SNARE', midi: 38, key: 'KeyS',  keyLabel: 'S / F',  altKeys: ['KeyF'], color: 'cyan', hex: '#22d3ee' },
+        { id: 'hihat_c',  name: 'Hi-Hat Ch.', short: 'HH-C',  midi: 42, key: 'KeyJ',  keyLabel: 'J',      color: 'amber',  hex: '#fbbf24' },
+        { id: 'hihat_o',  name: 'Hi-Hat Ap.', short: 'HH-O',  midi: 46, key: 'KeyK',  keyLabel: 'K',      color: 'amber',  hex: '#f59e0b' },
+        { id: 'tom1',     name: 'Tom 1',      short: 'TOM 1', midi: 48, key: 'KeyQ',  keyLabel: 'Q',      color: 'purple', hex: '#c084fc' },
+        { id: 'tom2',     name: 'Tom 2',      short: 'TOM 2', midi: 45, key: 'KeyW',  keyLabel: 'W',      color: 'purple', hex: '#a855f7' },
+        { id: 'floor',    name: 'Floor Tom',  short: 'FLOOR', midi: 43, key: 'KeyE',  keyLabel: 'E',      color: 'purple', hex: '#9333ea' },
+        { id: 'crash',    name: 'Crash',      short: 'CRASH', midi: 49, key: 'KeyR',  keyLabel: 'R',      color: 'amber',  hex: '#fbbf24' },
+        { id: 'ride',     name: 'Ride',       short: 'RIDE',  midi: 51, key: 'KeyT',  keyLabel: 'T',      color: 'amber',  hex: '#fcd34d' },
+      ];
+
+      // 2 Ottave Pianola: C3 (48) -> C5 (72)
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const PIANO_KEYS = [];
+      const PIANO_PC_KEYS = {
+        48:'KeyZ', 49:'KeyS', 50:'KeyX', 51:'KeyD', 52:'KeyC', 53:'KeyV', 54:'KeyG', 55:'KeyB', 56:'KeyH', 57:'KeyN', 58:'KeyJ', 59:'KeyM',
+        60:'KeyQ', 61:'Digit2', 62:'KeyW', 63:'Digit3', 64:'KeyE', 65:'KeyR', 66:'Digit5', 67:'KeyT', 68:'Digit6', 69:'KeyY', 70:'Digit7', 71:'KeyU', 72:'KeyI'
+      };
+      const PIANO_PC_LABELS = {
+        48:'Z', 49:'S', 50:'X', 51:'D', 52:'C', 53:'V', 54:'G', 55:'B', 56:'H', 57:'N', 58:'J', 59:'M',
+        60:'Q', 61:'2', 62:'W', 63:'3', 64:'E', 65:'R', 66:'5', 67:'T', 68:'6', 69:'Y', 70:'7', 71:'U', 72:'I'
+      };
+      for (let m = 48; m <= 72; m++) {
+        const name = NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+        PIANO_KEYS.push({
+          midi: m,
+          name,
+          isBlack: name.includes('#'),
+          key: PIANO_PC_KEYS[m],
+          keyLabel: PIANO_PC_LABELS[m]
+        });
+      }
+
+      const DRUM_STORAGE_KEY = 'music_academy_drum_map_v2';
+      const PIANO_STORAGE_KEY = 'music_academy_piano_cfg_v2';
+
+      let drumMidiMap = loadJson(DRUM_STORAGE_KEY, Object.fromEntries(DEFAULT_PADS.map(p => [p.id, p.midi])));
+      let pianoConfig = loadJson(PIANO_STORAGE_KEY, { transpose: 0, channel: 'all' });
+      let learningPadId = null;
+
+      function loadJson(key, fallback) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(key) || 'null');
+          if (saved && typeof saved === 'object') return { ...fallback, ...saved };
+        } catch (e) {}
+        return { ...fallback };
+      }
+      function saveJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      // ============================================================
+      // 2. LIBRERIE LEZIONI (BATTERIA & PIANOLA)
+      // ============================================================
+      const DRUM_PATTERNS = {
+        rock: {
+          title: 'Rock Base 4/4', bpm: 90,
+          desc: 'Cassa sui tempi 1 e 3, Rullante su 2 e 4 (backbeat) e Charleston costante in ottavi.',
+          steps: {
+            kick:[1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0], snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+            hihat_c:[1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], hihat_o:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            tom1:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], tom2:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            floor:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], crash:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], ride:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+          }
+        },
+        boombap: {
+          title: 'Hip-Hop / Boom Bap', bpm: 82,
+          desc: 'Groove anni ’90 con cassa sincopata in sedicesimi e rullante deciso su 2 e 4.',
+          steps: {
+            kick:[1,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0], snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+            hihat_c:[1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], hihat_o:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+            tom1:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], tom2:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            floor:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], crash:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], ride:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+          }
+        },
+        disco: {
+          title: 'Pop / Disco', bpm: 112,
+          desc: 'Cassa in quattro ("four on the floor"), rullante su 2 e 4 e charleston aperto in levare.',
+          steps: {
+            kick:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0], snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+            hihat_c:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0], hihat_o:[0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+            tom1:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], tom2:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            floor:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], crash:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], ride:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+          }
+        },
+        fill: {
+          title: 'Fill Base sui Tom', bpm: 92,
+          desc: 'Passaggio classico da fine battuta: Rullante -> Tom 1 -> Tom 2 -> Floor Tom -> Crash.',
+          steps: {
+            kick:[1,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0], snare:[1,0,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            hihat_c:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], hihat_o:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+            tom1:[0,0,0,0, 1,0,1,0, 0,0,0,0, 0,0,0,0], tom2:[0,0,0,0, 0,0,0,0, 1,0,1,0, 0,0,0,0],
+            floor:[0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0], crash:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1], ride:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+          }
+        }
+      };
+
+      const PIANO_LESSONS = {
+        cmajor: {
+          title: 'Scala di Do Maggiore', bpm: 80,
+          desc: 'La scala fondamentale sui tasti bianchi: Do, Re, Mi, Fa, Sol, La, Si, Do.',
+          steps: [
+            { label: 'C4', notes: [60] }, { label: 'D4', notes: [62] }, { label: 'E4', notes: [64] }, { label: 'F4', notes: [65] },
+            { label: 'G4', notes: [67] }, { label: 'A4', notes: [69] }, { label: 'B4', notes: [71] }, { label: 'C5', notes: [72] }
+          ]
+        },
+        chords: {
+          title: 'Accordi Base (C-G-Am-F)', bpm: 68,
+          desc: 'La progressione più famosa della musica pop moderna suonata con triadi a 3 note.',
+          steps: [
+            { label: 'C', notes: [60, 64, 67] }, { label: 'G', notes: [55, 59, 62] },
+            { label: 'Am', notes: [57, 60, 64] }, { label: 'F', notes: [53, 57, 60] }
+          ]
+        },
+        arpeggio: {
+          title: 'Arpeggio Pop', bpm: 96,
+          desc: 'Scomponi gli accordi di Do maggiore e La minore in note singole fluide.',
+          steps: [
+            { label: 'C4', notes: [60] }, { label: 'E4', notes: [64] }, { label: 'G4', notes: [67] }, { label: 'E4', notes: [64] },
+            { label: 'A3', notes: [57] }, { label: 'C4', notes: [60] }, { label: 'E4', notes: [64] }, { label: 'C4', notes: [60] }
+          ]
+        },
+        ode: {
+          title: 'Ode to Joy (Melodia)', bpm: 92,
+          desc: 'Il tema celebre dell’Inno alla Gioia di Beethoven su cinque tasti bianchi consecutivi.',
+          steps: [
+            { label: 'E4', notes: [64] }, { label: 'E4', notes: [64] }, { label: 'F4', notes: [65] }, { label: 'G4', notes: [67] },
+            { label: 'G4', notes: [67] }, { label: 'F4', notes: [65] }, { label: 'E4', notes: [64] }, { label: 'D4', notes: [62] },
+            { label: 'C4', notes: [60] }, { label: 'C4', notes: [60] }, { label: 'D4', notes: [62] }, { label: 'E4', notes: [64] },
+            { label: 'E4', notes: [64] }, { label: 'D4', notes: [62] }, { label: 'D4', notes: [62] }, { label: 'C4', notes: [60] }
+          ]
+        }
+      };
+
+      let currentLessonId = 'rock';
+      let lessonSteps = JSON.parse(JSON.stringify(DRUM_PATTERNS.rock.steps));
+      let currentPianoLessonId = 'cmajor';
+
+      // ============================================================
+      // 3. MOTORE WEB AUDIO (Batteria + Pianola Polifonica + Click)
+      // ============================================================
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let pianoVoice = 'epiano';
+      let pianoMasterVol = 0.65;
+      let pianoSustain = false;
+      const activePianoNotes = new Set();
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          const bufferSize = audioCtx.sampleRate * 1.5;
+          noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const out = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) out[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playDrumSound(padId, velocity = 0.85) {
+        ensureAudio();
+        const t = audioCtx.currentTime;
+        const vel = Math.max(0.12, Math.min(1, velocity));
+        if (padId === 'kick') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(145, t); osc.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+          g.gain.setValueAtTime(1.1 * vel, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+          osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.38); return;
+        }
+        if (padId === 'snare') {
+          const n = audioCtx.createBufferSource(); n.buffer = noiseBuffer;
+          const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(950, t);
+          const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.8 * vel, t); ng.gain.exponentialRampToValueAtTime(0.01, t + 0.19);
+          n.connect(hp); hp.connect(ng); ng.connect(audioCtx.destination); n.start(t); n.stop(t + 0.2);
+          const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(210, t); osc.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+          og.gain.setValueAtTime(0.65 * vel, t); og.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
+          osc.connect(og); og.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.13); return;
+        }
+        if (padId === 'hihat_c' || padId === 'hihat_o') {
+          const open = padId === 'hihat_o';
+          const n = audioCtx.createBufferSource(); n.buffer = noiseBuffer;
+          const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(6800, t);
+          const g = audioCtx.createGain(); g.gain.setValueAtTime((open ? 0.52 : 0.42) * vel, t); g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.34 : 0.065));
+          n.connect(hp); hp.connect(g); g.connect(audioCtx.destination); n.start(t); n.stop(t + (open ? 0.36 : 0.08)); return;
+        }
+        if (padId === 'tom1' || padId === 'tom2' || padId === 'floor') {
+          const freqs = { tom1: [240, 130], tom2: [185, 96], floor: [130, 66] };
+          const [f1, f2] = freqs[padId];
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(f1, t); osc.frequency.exponentialRampToValueAtTime(f2, t + 0.22);
+          g.gain.setValueAtTime(0.9 * vel, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.34); return;
+        }
+        if (padId === 'crash' || padId === 'ride') {
+          const crash = padId === 'crash';
+          const n = audioCtx.createBufferSource(); n.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(crash ? 5200 : 7800, t); bp.Q.value = crash ? 0.7 : 2.2;
+          const g = audioCtx.createGain(); g.gain.setValueAtTime((crash ? 0.65 : 0.42) * vel, t); g.gain.exponentialRampToValueAtTime(0.001, t + (crash ? 1.15 : 0.55));
+          n.connect(bp); bp.connect(g); g.connect(audioCtx.destination); n.start(t); n.stop(t + (crash ? 1.2 : 0.58));
+        }
+      }
+
+      function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+      function playPianoSound(midi, velocity = 0.85, duration = null) {
+        ensureAudio();
+        const t = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+        const vol = Math.max(0.08, Math.min(1, velocity)) * pianoMasterVol * 0.45;
+        const dur = duration !== null ? duration : (pianoSustain ? 1.85 : 0.95);
+
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        if (pianoVoice === 'epiano') {
+          osc1.type = 'triangle'; osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, t);
+          filter.type = 'lowpass'; filter.frequency.setValueAtTime(2200, t);
+        } else if (pianoVoice === 'organ') {
+          osc1.type = 'sine'; osc2.type = 'square';
+          osc2.frequency.setValueAtTime(freq * 2, t);
+          filter.type = 'lowpass'; filter.frequency.setValueAtTime(1400, t);
+        } else {
+          osc1.type = 'sawtooth'; osc2.type = 'triangle';
+          osc2.detune.value = 6;
+          filter.type = 'lowpass'; filter.frequency.setValueAtTime(2800, t);
+        }
+        osc1.frequency.setValueAtTime(freq, t);
+        if (pianoVoice === 'synth') osc2.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        const g2 = audioCtx.createGain(); g2.gain.value = pianoVoice === 'organ' ? 0.18 : 0.28;
+        osc1.connect(filter); osc2.connect(g2); g2.connect(filter);
+        filter.connect(gain); gain.connect(audioCtx.destination);
+        osc1.start(t); osc2.start(t);
+        osc1.stop(t + dur + 0.05); osc2.stop(t + dur + 0.05);
+      }
+
+      function playClick(isAccent = false, vol = 0.6) {
+        ensureAudio();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(isAccent ? 1280 : 880, t);
+        g.gain.setValueAtTime(Math.max(0.01, vol * 0.45), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.06);
+      }
+
+      // ============================================================
+      // 4. TOAST & WEB MIDI CONDIVISO
+      // ============================================================
+      let midiAccess = null;
+      function showToast(msg, type = 'info') {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const map = {
+          info: 'border-cyan-500/40 text-cyan-200 bg-studio-card',
+          ok: 'border-emerald-500/40 text-emerald-200 bg-studio-card',
+          warn: 'border-amber-500/40 text-amber-200 bg-studio-card',
+          err: 'border-rose-500/40 text-rose-200 bg-studio-card'
+        };
+        el.className = `px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl transition-all duration-200 ${map[type] || map.info}`;
+        el.textContent = msg; c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2800);
+      }
+
+      function updateMidiStatus() {
+        const dot = document.getElementById('midi-dot'), txt = document.getElementById('midi-status-text');
+        if (!midiAccess) { dot.className = 'w-2 h-2 rounded-full bg-slate-500'; txt.textContent = 'Nessun dispositivo'; return; }
+        const inputs = Array.from(midiAccess.inputs.values());
+        if (inputs.length === 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400'; txt.textContent = 'In attesa USB/MIDI...';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+          txt.textContent = `MIDI: ${inputs[0].name || 'Dispositivo'}`;
+        }
+      }
+
+      function bindMidiInputs() {
+        if (!midiAccess) return;
+        for (const inp of midiAccess.inputs.values()) inp.onmidimessage = handleMidiMessage;
+        updateMidiStatus();
+      }
+
+      function handleMidiMessage(e) {
+        const [status, note, velocity] = e.data;
+        const cmd = status & 0xf0;
+        const ch = (status & 0x0f) + 1;
+        if (cmd === 0x90 && velocity > 0) {
+          if (activeInstrument === 'drums') {
+            if (learningPadId) {
+              drumMidiMap[learningPadId] = note;
+              saveJson(DRUM_STORAGE_KEY, drumMidiMap);
+              showToast(`Pad assegnato alla nota MIDI ${note}`, 'ok');
+              learningPadId = null; renderMidiMapList(); renderDrumKit(); return;
+            }
+            const found = DEFAULT_PADS.find(p => drumMidiMap[p.id] === note);
+            if (found) triggerPad(found.id, velocity / 127, `MIDI ${note}`);
+            else document.getElementById('last-hit-info').textContent = `Drum note non mappata: ${note}`;
+          } else {
+            if (pianoConfig.channel !== 'all' && String(ch) !== String(pianoConfig.channel)) return;
+            const transposed = note + (parseInt(pianoConfig.transpose, 10) || 0);
+            triggerPianoNote(transposed, velocity / 127, `MIDI CH${ch}`);
+          }
+        }
+      }
+
+      document.getElementById('btn-connect-midi').addEventListener('click', async () => {
+        ensureAudio();
+        if (!navigator.requestMIDIAccess) { showToast('Browser non supportato. Usa Chrome, Edge o Opera.', 'err'); return; }
+        try {
+          midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+          midiAccess.onstatechange = bindMidiInputs;
+          bindMidiInputs();
+          showToast(midiAccess.inputs.size > 0 ? 'Dispositivo USB/MIDI connesso!' : 'Web MIDI attivo. Collega via USB.', midiAccess.inputs.size > 0 ? 'ok' : 'warn');
+        } catch (err) { showToast('Permesso MIDI negato.', 'err'); }
+      });
+
+      // ============================================================
+      // 5. SWITCHER STRUMENTO & MODALITA'
+      // ============================================================
+      function updateThemeAndTabs() {
+        const isDrums = activeInstrument === 'drums';
+        document.getElementById('instrument-drums').classList.toggle('hidden', !isDrums);
+        document.getElementById('instrument-piano').classList.toggle('hidden', isDrums);
+
+        document.getElementById('inst-tab-drums').className = isDrums
+          ? 'inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm'
+          : 'inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-white border border-transparent';
+
+        document.getElementById('inst-tab-piano').className = !isDrums
+          ? 'inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm'
+          : 'inst-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-white border border-transparent';
+
+        document.getElementById('brand-accent').className = isDrums ? 'text-amber-400' : 'text-cyan-400';
+        document.getElementById('btn-connect-midi').className = isDrums
+          ? 'px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-amber-500/20 cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-cyan-500/20 cursor-pointer';
+
+        document.querySelectorAll('.mode-tab').forEach(btn => {
+          const on = btn.dataset.mode === activeMode;
+          btn.className = on
+            ? `mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+                isDrums ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+              }`
+            : 'mode-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-studio-card text-slate-400 border border-studio-border hover:text-white';
+        });
+
+        ['game', 'lessons', 'free', 'midi'].forEach(m => {
+          document.getElementById(`drums-section-${m}`).classList.toggle('hidden', !isDrums || activeMode !== m);
+          document.getElementById(`piano-section-${m}`).classList.toggle('hidden', isDrums || activeMode !== m);
+        });
+
+        if (isDrums && activeMode === 'game') resizeDrumCanvas();
+        if (isDrums && activeMode === 'midi') resizeDrumMidiCanvas();
+        if (!isDrums && activeMode === 'game') resizePianoCanvas();
+        if (!isDrums && activeMode === 'midi') resizePianoMidiCanvas();
+      }
+
+      function stopAllPlayback() {
+        stopDrumGame(); stopDrumLesson(); stopDrumMidi(false);
+        stopPianoGame(); stopPianoLesson(); stopPianoMidi(false);
+      }
+
+      document.querySelectorAll('.inst-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopAllPlayback();
+          activeInstrument = btn.dataset.instrument;
+          updateThemeAndTabs();
+        });
+      });
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopAllPlayback();
+          activeMode = btn.dataset.mode;
+          updateThemeAndTabs();
+        });
+      });
+
+      // ============================================================
+      // 6. TRIGGER BATTERIA & PIANOLA + TASTIERA PC
+      // ============================================================
+      function triggerPad(padId, velocity = 0.85, source = 'Touch') {
+        playDrumSound(padId, velocity);
+        const el = document.querySelector(`[data-pad="${padId}"]`);
+        if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 110); }
+        const pad = DEFAULT_PADS.find(p => p.id === padId);
+        const vInt = Math.round(velocity * 127);
+        document.getElementById('last-hit-info').textContent = `${pad ? pad.short : padId} • ${source} • Vel ${vInt}`;
+        document.getElementById('velocity-bar').style.width = `${Math.round(velocity * 100)}%`;
+        document.getElementById('velocity-val').textContent = vInt;
+
+        if (activeInstrument === 'drums' && activeMode === 'game' && drumGamePlaying) evalDrumGameHit(padId);
+        if (activeInstrument === 'drums' && activeMode === 'midi' && drumMidiPlaying) evalDrumMidiHit(padId);
+        if (activeInstrument === 'drums' && activeMode === 'lessons' && drumLessonFollow && drumLessonPlaying) evalDrumLessonHit(padId);
+
+        if (drumIsRec) {
+          const offset = performance.now() - drumRecStart;
+          if (offset <= drumRecDur) {
+            drumRecHits.push({ padId, velocity, offset });
+            document.getElementById('rec-status').textContent = `Registrazione... • ${drumRecHits.length} colpi`;
+          }
+        }
+      }
+
+      function renderDrumKit() {
+        const grid = document.getElementById('drum-kit-grid');
+        grid.innerHTML = '';
+        DEFAULT_PADS.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.dataset.pad = p.id;
+          const border = p.color === 'cyan' ? 'border-cyan-500/35 hover:border-cyan-400' : p.color === 'amber' ? 'border-amber-500/35 hover:border-amber-400' : 'border-purple-500/35 hover:border-purple-400';
+          const badge = p.color === 'cyan' ? 'text-cyan-300 bg-cyan-500/15' : p.color === 'amber' ? 'text-amber-300 bg-amber-500/15' : 'text-purple-300 bg-purple-500/15';
+          btn.className = `drum-pad pad-${p.color} relative flex flex-col items-center justify-between p-3 sm:p-4 rounded-2xl bg-studio-card border ${border} min-h-[104px] cursor-pointer`;
+          btn.innerHTML = `
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${badge}">${p.keyLabel}</span>
+            <div class="text-center my-1.5">
+              <div class="text-xs sm:text-sm font-extrabold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-500 font-mono mt-0.5">MIDI ${drumMidiMap[p.id]}</div>
+            </div>
+            <div class="w-8 h-1 rounded-full opacity-60" style="background:${p.hex}"></div>`;
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPad(p.id, 0.9, 'Touch'); });
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderPianoKeyboard() {
+        const kb = document.getElementById('piano-keyboard');
+        kb.innerHTML = '';
+        const whiteKeys = PIANO_KEYS.filter(k => !k.isBlack);
+        const wWidthPct = 100 / whiteKeys.length;
+
+        whiteKeys.forEach((k, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.dataset.pianoNote = k.midi;
+          btn.className = 'piano-white h-full flex flex-col justify-end items-center pb-2 cursor-pointer relative';
+          btn.style.width = `${wWidthPct}%`;
+          btn.innerHTML = `<span class="text-[10px] font-bold text-slate-500">${k.keyLabel || ''}</span><span class="text-[11px] font-extrabold text-slate-800">${k.name}</span>`;
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPianoNote(k.midi, 0.85, 'Touch'); });
+          kb.appendChild(btn);
+        });
+
+        let whiteIdx = 0;
+        PIANO_KEYS.forEach(k => {
+          if (!k.isBlack) { whiteIdx++; return; }
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.dataset.pianoNote = k.midi;
+          btn.className = 'piano-black h-[62%] absolute top-0 flex flex-col justify-end items-center pb-2 cursor-pointer';
+          btn.style.width = `${wWidthPct * 0.62}%`;
+          btn.style.left = `${whiteIdx * wWidthPct - wWidthPct * 0.31}%`;
+          btn.innerHTML = `<span class="text-[9px] font-bold text-cyan-300">${k.keyLabel || ''}</span>`;
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); triggerPianoNote(k.midi, 0.85, 'Touch'); });
+          kb.appendChild(btn);
+        });
+      }
+
+      function triggerPianoNote(midi, velocity = 0.85, source = 'Touch') {
+        playPianoSound(midi, velocity);
+        const name = NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+        document.getElementById('last-hit-info').textContent = `${name} (${midi}) • ${source}`;
+
+        const el = document.querySelector(`[data-piano-note="${midi}"]`);
+        if (el) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), pianoSustain ? 360 : 180); }
+        activePianoNotes.add(name);
+        document.getElementById('piano-active-notes').textContent = `Note attive: ${Array.from(activePianoNotes).join(' ')}`;
+        setTimeout(() => {
+          activePianoNotes.delete(name);
+          document.getElementById('piano-active-notes').textContent = activePianoNotes.size ? `Note attive: ${Array.from(activePianoNotes).join(' ')}` : 'Note attive: —';
+        }, 320);
+
+        if (activeInstrument === 'piano' && activeMode === 'game' && pianoGamePlaying) evalPianoGameHit(midi);
+        if (activeInstrument === 'piano' && activeMode === 'midi' && pianoMidiPlaying) evalPianoMidiHit(midi);
+        if (activeInstrument === 'piano' && activeMode === 'lessons' && pianoLessonFollow && pianoLessonPlaying) evalPianoLessonHit(midi);
+
+        if (pianoIsRec) {
+          const offset = performance.now() - pianoRecStart;
+          if (offset <= pianoRecDur) {
+            pianoRecNotes.push({ midi, velocity, offset });
+            document.getElementById('prec-status').textContent = `Registrazione... • ${pianoRecNotes.length} note`;
+          }
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (activeInstrument === 'drums') {
+          const pad = DEFAULT_PADS.find(p => p.key === e.code || (p.altKeys && p.altKeys.includes(e.code)));
+          if (pad) { e.preventDefault(); triggerPad(pad.id, 0.88, 'Tastiera'); }
+        } else {
+          const key = PIANO_KEYS.find(k => k.key === e.code);
+          if (key) { e.preventDefault(); triggerPianoNote(key.midi, 0.85, 'Tastiera'); }
+        }
+      });
+
+      // ============================================================
+      // 7. MODALE MAPPATURA MIDI INDIPENDENTE
+      // ============================================================
+      const modal = document.getElementById('midi-map-modal');
+      function renderMidiMapList() {
+        const list = document.getElementById('midi-map-list');
+        list.innerHTML = '';
+        if (activeInstrument === 'drums') {
+          document.getElementById('map-modal-title').textContent = 'Mappatura Pad Batteria (MIDI Learn)';
+          document.getElementById('map-modal-desc').textContent = 'Clicca "Assegna" e colpisci il pad sulla batteria elettronica.';
+          DEFAULT_PADS.forEach(p => {
+            const isL = learningPadId === p.id;
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-studio-card border border-studio-border';
+            row.innerHTML = `<div><div class="text-sm font-bold text-white">${p.name}</div><div class="text-xs text-slate-400 font-mono">Nota MIDI: <span class="text-amber-300 font-bold">${drumMidiMap[p.id]}</span></div></div>
+              <button class="px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${isL ? 'bg-amber-400 text-slate-950 animate-pulse' : 'bg-slate-800 text-slate-200 border border-slate-600'}">${isL ? 'Colpisci...' : 'Assegna'}</button>`;
+            row.querySelector('button').addEventListener('click', () => { learningPadId = isL ? null : p.id; renderMidiMapList(); });
+            list.appendChild(row);
+          });
+        } else {
+          document.getElementById('map-modal-title').textContent = 'Configurazione MIDI Pianola';
+          document.getElementById('map-modal-desc').textContent = 'Impostazioni indipendenti per la tastiera/pianola USB/MIDI.';
+          const box = document.createElement('div');
+          box.className = 'space-y-4';
+          box.innerHTML = `
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4 flex items-center justify-between">
+              <div><div class="text-sm font-bold text-white">Canale MIDI Pianola</div><div class="text-xs text-slate-400">Filtra i messaggi in ingresso</div></div>
+              <select id="cfg-piano-ch" class="bg-studio-panel border border-studio-border rounded-lg px-3 py-1.5 text-xs text-white">
+                <option value="all">Tutti i canali</option>
+                ${Array.from({length:16},(_,i)=>`<option value="${i+1}">Canale ${i+1}</option>`).join('')}
+              </select>
+            </div>
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4 flex items-center justify-between">
+              <div><div class="text-sm font-bold text-white">Trasposizione (Ottave)</div><div class="text-xs text-slate-400">Sposta il range MIDI in semitoni</div></div>
+              <select id="cfg-piano-tr" class="bg-studio-panel border border-studio-border rounded-lg px-3 py-1.5 text-xs text-white">
+                <option value="-12">-1 Ottava (-12)</option>
+                <option value="0">Standard (0)</option>
+                <option value="12">+1 Ottava (+12)</option>
+              </select>
+            </div>`;
+          list.appendChild(box);
+          const chEl = box.querySelector('#cfg-piano-ch'), trEl = box.querySelector('#cfg-piano-tr');
+          chEl.value = String(pianoConfig.channel); trEl.value = String(pianoConfig.transpose);
+          chEl.addEventListener('change', () => { pianoConfig.channel = chEl.value; saveJson(PIANO_STORAGE_KEY, pianoConfig); });
+          trEl.addEventListener('change', () => { pianoConfig.transpose = parseInt(trEl.value, 10); saveJson(PIANO_STORAGE_KEY, pianoConfig); });
+        }
+      }
+      document.getElementById('btn-open-map').addEventListener('click', () => { learningPadId = null; renderMidiMapList(); modal.classList.remove('hidden'); });
+      document.getElementById('btn-close-map').addEventListener('click', () => { learningPadId = null; modal.classList.add('hidden'); });
+      document.getElementById('btn-done-map').addEventListener('click', () => { learningPadId = null; modal.classList.add('hidden'); showToast('Impostazioni MIDI salvate!', 'ok'); });
+      document.getElementById('btn-reset-map').addEventListener('click', () => {
+        if (activeInstrument === 'drums') {
+          drumMidiMap = Object.fromEntries(DEFAULT_PADS.map(p => [p.id, p.midi]));
+          saveJson(DRUM_STORAGE_KEY, drumMidiMap); renderDrumKit();
+        } else {
+          pianoConfig = { transpose: 0, channel: 'all' };
+          saveJson(PIANO_STORAGE_KEY, pianoConfig);
+        }
+        renderMidiMapList(); showToast('Impostazioni ripristinate', 'info');
+      });
+
+      // ============================================================
+      // 8. BATTERIA: GIOCO, LEZIONI, METRONOMO & REGISTRATORE
+      // ============================================================
+      const dCanvas = document.getElementById('highway-canvas'), dCtx = dCanvas.getContext('2d');
+      const GAME_LANES = ['crash', 'hihat_c', 'hihat_o', 'snare', 'tom1', 'tom2', 'floor', 'kick'];
+      let drumGamePlaying = false, dRaf = null, dBpm = 90, dStart = 0, dNotes = [], dLastBeat = -1;
+      let dScore = 0, dCombo = 0, dTotal = 0, dGood = 0;
+
+      function resizeDrumCanvas() {
+        const r = dCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const dpr = window.devicePixelRatio || 1; dCanvas.width = r.width * dpr; dCanvas.height = r.height * dpr;
+        dCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDrumHighway(0);
+      }
+      function buildDrumGameNotes() {
+        const pat = DRUM_PATTERNS[document.getElementById('game-pattern-select').value];
+        const stepMs = (60 / dBpm / 4) * 1000; dNotes = [];
+        for (let b = 0; b < 8; b++) for (let s = 0; s < 16; s++) {
+          const time = (b * 16 + s) * stepMs + 1600;
+          GAME_LANES.forEach(l => { if (pat.steps[l] && pat.steps[l][s]) dNotes.push({ padId: l, time, judged: false }); });
+        }
+      }
+      function popJudgment(layerId, label, cls) {
+        const layer = document.getElementById(layerId), el = document.createElement('div');
+        el.className = `feedback-pop absolute left-1/2 top-1/2 text-lg sm:text-2xl font-black drop-shadow-lg ${cls}`;
+        el.textContent = label; layer.appendChild(el); setTimeout(() => el.remove(), 580);
+      }
+      function evalDrumGameHit(padId) {
+        const now = performance.now() - dStart;
+        let best = null, diff = Infinity;
+        for (const n of dNotes) if (!n.judged && n.padId === padId) { const d = Math.abs(n.time - now); if (d < diff && d <= 210) { best = n; diff = d; } }
+        if (!best) return; best.judged = true; dTotal++;
+        if (diff <= 75) { dScore += 100 + dCombo * 5; dCombo++; dGood++; popJudgment('judgment-layer', 'PERFETTO!', 'text-cyan-300'); }
+        else if (diff <= 145) { dScore += 60 + dCombo * 2; dCombo++; dGood++; popJudgment('judgment-layer', 'BUONO', 'text-amber-300'); }
+        else { dCombo = 0; popJudgment('judgment-layer', 'FUORI TEMPO', 'text-rose-400'); }
+        document.getElementById('stat-score').textContent = dScore;
+        document.getElementById('stat-combo').textContent = `${dCombo}x`;
+        document.getElementById('stat-acc').textContent = `${dTotal ? Math.round(dGood / dTotal * 100) : 100}%`;
+      }
+      function drawDrumHighway(elapsed, ctx = dCtx, cv = dCanvas, notes = dNotes, lineCol = '#f59e0b', lookAhead = 2400) {
+        const w = cv.clientWidth || 800, h = cv.clientHeight || 260; ctx.clearRect(0, 0, w, h);
+        const targetX = 148, laneH = h / GAME_LANES.length;
+        GAME_LANES.forEach((lid, i) => {
+          const y = i * laneH, p = DEFAULT_PADS.find(x => x.id === lid);
+          ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.015)'; ctx.fillRect(0, y, w, laneH);
+          ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 10px Inter, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(p ? p.short : lid, 10, y + laneH / 2);
+        });
+        ctx.strokeStyle = lineCol; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(targetX, 0); ctx.lineTo(targetX, h); ctx.stroke(); ctx.lineWidth = 1;
+        const tw = w - targetX;
+        for (const n of notes) {
+          if (n.judged) continue; const dt = n.time - elapsed; if (dt < -220 || dt > lookAhead) continue;
+          const li = GAME_LANES.indexOf(n.padId); if (li < 0) continue;
+          const p = DEFAULT_PADS.find(x => x.id === n.padId);
+          ctx.fillStyle = p ? p.hex : lineCol;
+          ctx.beginPath(); ctx.roundRect(targetX + (dt / lookAhead) * tw - 12, li * laneH + laneH / 2 - Math.min(11, laneH * 0.34), 24, Math.min(22, laneH * 0.68), 6); ctx.fill();
+        }
+      }
+      function drumGameLoop() {
+        if (!drumGamePlaying) return;
+        const elapsed = performance.now() - dStart, beat = Math.floor(elapsed / ((60 / dBpm) * 1000));
+        if (beat !== dLastBeat && elapsed >= 0) {
+          dLastBeat = beat; playClick(beat % 4 === 0, 0.35);
+          document.querySelectorAll('#game-beat-indicator span').forEach((s, i) => s.className = `w-2.5 h-2.5 rounded-full ${i === beat % 4 ? 'bg-amber-400 scale-125' : 'bg-slate-700'}`);
+        }
+        dNotes.forEach(n => { if (!n.judged && elapsed - n.time > 220) { n.judged = true; dTotal++; dCombo = 0; } });
+        document.getElementById('stat-combo').textContent = `${dCombo}x`;
+        document.getElementById('stat-acc').textContent = `${dTotal ? Math.round(dGood / dTotal * 100) : 100}%`;
+        drawDrumHighway(elapsed);
+        if (dNotes.length && elapsed > dNotes[dNotes.length - 1].time + 900) { stopDrumGame(); showToast(`Fine sessione! Punti: ${dScore}`, 'ok'); return; }
+        dRaf = requestAnimationFrame(drumGameLoop);
+      }
+      function startDrumGame() {
+        ensureAudio(); dBpm = parseInt(document.getElementById('game-bpm').value, 10);
+        dScore = 0; dCombo = 0; dTotal = 0; dGood = 0; dLastBeat = -1; buildDrumGameNotes();
+        drumGamePlaying = true; dStart = performance.now(); document.getElementById('game-play-btn').textContent = '■ Stop'; drumGameLoop();
+      }
+      function stopDrumGame() { drumGamePlaying = false; if (dRaf) cancelAnimationFrame(dRaf); document.getElementById('game-play-btn').textContent = '▶ Play'; }
+      document.getElementById('game-play-btn').addEventListener('click', () => drumGamePlaying ? stopDrumGame() : startDrumGame());
+      document.getElementById('game-restart-btn').addEventListener('click', () => { stopDrumGame(); startDrumGame(); });
+      document.getElementById('game-bpm').addEventListener('input', e => { dBpm = parseInt(e.target.value, 10); document.getElementById('game-bpm-val').textContent = dBpm; });
+      document.getElementById('game-pattern-select').addEventListener('change', e => {
+        const p = DRUM_PATTERNS[e.target.value]; dBpm = p.bpm; document.getElementById('game-bpm').value = p.bpm; document.getElementById('game-bpm-val').textContent = p.bpm;
+        if (drumGamePlaying) { stopDrumGame(); startDrumGame(); } else { buildDrumGameNotes(); drawDrumHighway(0); }
+      });
+
+      // Lezioni Batteria
+      let drumLessonPlaying = false, drumLessonFollow = false, drumLessonTimer = null, drumLessonStep = 0;
+      function renderDrumLessons() {
+        const list = document.getElementById('lessons-list'); list.innerHTML = '';
+        Object.entries(DRUM_PATTERNS).forEach(([id, pat]) => {
+          const b = document.createElement('button');
+          b.className = `w-full text-left p-3 rounded-xl border transition cursor-pointer ${id === currentLessonId ? 'bg-amber-400/15 border-amber-400/50 text-white' : 'bg-studio-card border-studio-border text-slate-300'}`;
+          b.innerHTML = `<div class="text-sm font-bold">${pat.title}</div><div class="text-[11px] text-slate-400">${pat.bpm} BPM</div>`;
+          b.addEventListener('click', () => { stopDrumLesson(); currentLessonId = id; lessonSteps = JSON.parse(JSON.stringify(pat.steps)); document.getElementById('lesson-bpm').value = pat.bpm; document.getElementById('lesson-bpm-val').textContent = pat.bpm; renderDrumLessons(); renderSequencer(); });
+          list.appendChild(b);
+        });
+      }
+      function renderSequencer() {
+        const pat = DRUM_PATTERNS[currentLessonId];
+        document.getElementById('lesson-title').textContent = pat.title; document.getElementById('lesson-desc').textContent = pat.desc;
+        const grid = document.getElementById('sequencer-grid'); grid.innerHTML = '';
+        ['crash', 'hihat_o', 'hihat_c', 'tom1', 'tom2', 'floor', 'snare', 'kick'].forEach(pid => {
+          const p = DEFAULT_PADS.find(x => x.id === pid), row = document.createElement('div');
+          row.className = 'grid grid-cols-[90px_repeat(16,minmax(0,1fr))] gap-1 items-center';
+          row.innerHTML = `<div class="text-xs font-semibold text-slate-300 truncate">${p.name}</div>`;
+          for (let s = 0; s < 16; s++) {
+            const on = !!lessonSteps[pid][s], c = document.createElement('button');
+            c.dataset.seqCell = `${pid}-${s}`;
+            c.className = `h-7 rounded-md border cursor-pointer ${on ? 'border-transparent' : s % 4 === 0 ? 'bg-studio-card border-slate-700' : 'bg-[#0e121b] border-studio-border'}`;
+            if (on) c.style.backgroundColor = p.hex;
+            c.addEventListener('click', () => { lessonSteps[pid][s] = on ? 0 : 1; renderSequencer(); });
+            row.appendChild(c);
+          }
+          grid.appendChild(row);
+        });
+      }
+      function evalDrumLessonHit(padId) {
+        const s = (drumLessonStep - 1 + 16) % 16, fb = document.getElementById('lesson-hit-feedback');
+        fb.textContent = lessonSteps[padId] && lessonSteps[padId][s] ? '✓ A tempo!' : '• Riprova';
+      }
+      function startDrumLesson() {
+        ensureAudio(); const bpm = parseInt(document.getElementById('lesson-bpm').value, 10);
+        drumLessonPlaying = true; drumLessonStep = 0; document.getElementById('lesson-play-btn').textContent = '■ Stop';
+        drumLessonTimer = setInterval(() => {
+          const cur = drumLessonStep % 16;
+          document.querySelectorAll('[data-seq-cell]').forEach(el => { const on = parseInt(el.dataset.seqCell.split('-')[1], 10) === cur; el.classList.toggle('ring-2', on); el.classList.toggle('ring-white', on); });
+          Object.keys(lessonSteps).forEach(pid => { if (lessonSteps[pid][cur] && !drumLessonFollow) playDrumSound(pid, 0.8); });
+          drumLessonStep++;
+        }, (60 / bpm / 4) * 1000);
+      }
+      function stopDrumLesson() { drumLessonPlaying = false; clearInterval(drumLessonTimer); document.getElementById('lesson-play-btn').textContent = '▶ Ascolta Loop'; }
+      document.getElementById('lesson-play-btn').addEventListener('click', () => drumLessonPlaying ? stopDrumLesson() : startDrumLesson());
+      document.getElementById('lesson-bpm').addEventListener('input', e => { document.getElementById('lesson-bpm-val').textContent = e.target.value; if (drumLessonPlaying) { stopDrumLesson(); startDrumLesson(); } });
+      document.getElementById('lesson-follow-btn').addEventListener('click', e => { drumLessonFollow = !drumLessonFollow; e.target.textContent = `🎯 Suona Sopra: ${drumLessonFollow ? 'ON' : 'OFF'}`; });
+
+      // Metronomo & Rec Batteria
+      let dMetroRun = false, dMetroTimer = null, dMetroBeat = 0;
+      document.getElementById('metro-toggle-btn').addEventListener('click', () => {
+        ensureAudio();
+        if (dMetroRun) { clearInterval(dMetroTimer); dMetroRun = false; document.getElementById('metro-toggle-btn').textContent = '▶ Start'; return; }
+        const bpm = parseInt(document.getElementById('metro-bpm').value, 10); dMetroBeat = 0; dMetroRun = true;
+        document.getElementById('metro-toggle-btn').textContent = '■ Stop';
+        dMetroTimer = setInterval(() => {
+          const b = (dMetroBeat++ % 4) + 1;
+          playClick(document.getElementById('metro-accent').checked && b === 1, parseFloat(document.getElementById('metro-vol').value));
+          document.getElementById('metro-beat-num').textContent = b;
+          const r = document.getElementById('metro-pulse-ring'); r.classList.remove('pulse-ring'); void r.offsetWidth; r.classList.add('pulse-ring');
+        }, (60 / bpm) * 1000);
+      });
+      document.getElementById('metro-bpm').addEventListener('input', e => document.getElementById('metro-bpm-val').textContent = `${e.target.value} BPM`);
+
+      let drumIsRec = false, drumRecStart = 0, drumRecDur = 4800, drumRecHits = [], drumRecTimeout = null;
+      document.getElementById('rec-record-btn').addEventListener('click', () => {
+        if (drumIsRec) { drumIsRec = false; clearTimeout(drumRecTimeout); document.getElementById('rec-record-btn').textContent = '● Registra'; return; }
+        const bars = parseInt(document.getElementById('rec-bars').value, 10), bpm = parseInt(document.getElementById('metro-bpm').value, 10);
+        drumRecDur = bars * 4 * (60 / bpm) * 1000; drumRecHits = []; drumIsRec = true; drumRecStart = performance.now();
+        document.getElementById('rec-record-btn').textContent = '■ Stop Rec';
+        drumRecTimeout = setTimeout(() => { drumIsRec = false; document.getElementById('rec-record-btn').textContent = '● Registra'; document.getElementById('rec-status').textContent = `Salvato • ${drumRecHits.length} colpi`; }, drumRecDur);
+      });
+      document.getElementById('rec-play-btn').addEventListener('click', () => drumRecHits.forEach(h => setTimeout(() => triggerPad(h.padId, h.velocity, 'Loop'), h.offset)));
+      document.getElementById('rec-clear-btn').addEventListener('click', () => { drumRecHits = []; document.getElementById('rec-status').textContent = 'Pronto • 0 colpi registrati'; });
+
+      // ============================================================
+      // 9. PIANOLA: GIOCO, LEZIONI, METRONOMO & REGISTRATORE
+      // ============================================================
+      const pCanvas = document.getElementById('piano-highway-canvas'), pCtx = pCanvas.getContext('2d');
+      let pianoGamePlaying = false, pRaf = null, pBpm = 85, pStart = 0, pNotes = [], pLastBeat = -1;
+      let pScore = 0, pCombo = 0, pTotal = 0, pGood = 0;
+
+      function resizePianoCanvas() {
+        const r = pCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const dpr = window.devicePixelRatio || 1; pCanvas.width = r.width * dpr; pCanvas.height = r.height * dpr;
+        pCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPianoHighway(0);
+      }
+      function buildPianoGameNotes() {
+        const les = PIANO_LESSONS[document.getElementById('piano-game-select').value];
+        const stepMs = (60 / pBpm) * 1000; pNotes = [];
+        les.steps.forEach((st, i) => {
+          const t = i * stepMs + 1600;
+          st.notes.forEach(m => pNotes.push({ midi: m, time: t, judged: false }));
+        });
+      }
+      function evalPianoGameHit(midi) {
+        const now = performance.now() - pStart;
+        let best = null, diff = Infinity;
+        for (const n of pNotes) if (!n.judged && n.midi === midi) { const d = Math.abs(n.time - now); if (d < diff && d <= 220) { best = n; diff = d; } }
+        if (!best) return; best.judged = true; pTotal++;
+        if (diff <= 80) { pScore += 100 + pCombo * 5; pCombo++; pGood++; popJudgment('piano-judgment-layer', 'PERFETTO!', 'text-cyan-300'); }
+        else if (diff <= 150) { pScore += 60 + pCombo * 2; pCombo++; pGood++; popJudgment('piano-judgment-layer', 'BUONO', 'text-sky-300'); }
+        else { pCombo = 0; popJudgment('piano-judgment-layer', 'FUORI TEMPO', 'text-rose-400'); }
+        document.getElementById('piano-stat-score').textContent = pScore;
+        document.getElementById('piano-stat-combo').textContent = `${pCombo}x`;
+        document.getElementById('piano-stat-acc').textContent = `${pTotal ? Math.round(pGood / pTotal * 100) : 100}%`;
+      }
+      function drawPianoHighway(elapsed, ctx = pCtx, cv = pCanvas, notes = pNotes, lookAhead = 2400) {
+        const w = cv.clientWidth || 800, h = cv.clientHeight || 260; ctx.clearRect(0, 0, w, h);
+        const colW = w / PIANO_KEYS.length, targetY = h - 26;
+        PIANO_KEYS.forEach((k, i) => {
+          ctx.fillStyle = k.isBlack ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.02)';
+          ctx.fillRect(i * colW, 0, colW, h);
+        });
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, targetY); ctx.lineTo(w, targetY); ctx.stroke(); ctx.lineWidth = 1;
+        for (const n of notes) {
+          if (n.judged) continue; const dt = n.time - elapsed; if (dt < -220 || dt > lookAhead) continue;
+          const idx = PIANO_KEYS.findIndex(k => k.midi === n.midi); if (idx < 0) continue;
+          const y = targetY - (dt / lookAhead) * targetY;
+          ctx.fillStyle = PIANO_KEYS[idx].isBlack ? '#38bdf8' : '#22d3ee';
+          ctx.beginPath(); ctx.roundRect(idx * colW + 2, y - 10, Math.max(8, colW - 4), 20, 6); ctx.fill();
+        }
+      }
+      function pianoGameLoop() {
+        if (!pianoGamePlaying) return;
+        const elapsed = performance.now() - pStart, beat = Math.floor(elapsed / ((60 / pBpm) * 1000));
+        if (beat !== pLastBeat && elapsed >= 0) {
+          pLastBeat = beat; playClick(beat % 4 === 0, 0.3);
+          document.querySelectorAll('#piano-beat-indicator span').forEach((s, i) => s.className = `w-2.5 h-2.5 rounded-full ${i === beat % 4 ? 'bg-cyan-400 scale-125' : 'bg-slate-700'}`);
+        }
+        pNotes.forEach(n => { if (!n.judged && elapsed - n.time > 230) { n.judged = true; pTotal++; pCombo = 0; } });
+        drawPianoHighway(elapsed);
+        if (pNotes.length && elapsed > pNotes[pNotes.length - 1].time + 900) { stopPianoGame(); showToast(`Fine esercizio! Punti: ${pScore}`, 'ok'); return; }
+        pRaf = requestAnimationFrame(pianoGameLoop);
+      }
+      function startPianoGame() {
+        ensureAudio(); pBpm = parseInt(document.getElementById('piano-game-bpm').value, 10);
+        pScore = 0; pCombo = 0; pTotal = 0; pGood = 0; pLastBeat = -1; buildPianoGameNotes();
+        pianoGamePlaying = true; pStart = performance.now(); document.getElementById('piano-game-play-btn').textContent = '■ Stop'; pianoGameLoop();
+      }
+      function stopPianoGame() { pianoGamePlaying = false; if (pRaf) cancelAnimationFrame(pRaf); document.getElementById('piano-game-play-btn').textContent = '▶ Play'; }
+      document.getElementById('piano-game-play-btn').addEventListener('click', () => pianoGamePlaying ? stopPianoGame() : startPianoGame());
+      document.getElementById('piano-game-restart-btn').addEventListener('click', () => { stopPianoGame(); startPianoGame(); });
+      document.getElementById('piano-game-bpm').addEventListener('input', e => { pBpm = parseInt(e.target.value, 10); document.getElementById('piano-game-bpm-val').textContent = pBpm; });
+
+      // Lezioni Pianola
+      let pianoLessonPlaying = false, pianoLessonFollow = false, pianoLessonTimer = null, pianoLessonIdx = 0;
+      function clearPianoGuides() { document.querySelectorAll('[data-piano-note]').forEach(el => el.classList.remove('guide')); }
+      function renderPianoLessons() {
+        const list = document.getElementById('piano-lessons-list'); list.innerHTML = '';
+        Object.entries(PIANO_LESSONS).forEach(([id, les]) => {
+          const b = document.createElement('button');
+          b.className = `w-full text-left p-3 rounded-xl border transition cursor-pointer ${id === currentPianoLessonId ? 'bg-cyan-500/15 border-cyan-400/50 text-white' : 'bg-studio-card border-studio-border text-slate-300'}`;
+          b.innerHTML = `<div class="text-sm font-bold">${les.title}</div><div class="text-[11px] text-slate-400">${les.bpm} BPM</div>`;
+          b.addEventListener('click', () => { stopPianoLesson(); currentPianoLessonId = id; document.getElementById('piano-lesson-bpm').value = les.bpm; document.getElementById('piano-lesson-bpm-val').textContent = les.bpm; renderPianoLessons(); renderPianoLessonSteps(); });
+          list.appendChild(b);
+        });
+      }
+      function renderPianoLessonSteps() {
+        const les = PIANO_LESSONS[currentPianoLessonId];
+        document.getElementById('piano-lesson-title').textContent = les.title; document.getElementById('piano-lesson-desc').textContent = les.desc;
+        const wrap = document.getElementById('piano-lesson-steps'); wrap.innerHTML = '';
+        les.steps.forEach((st, i) => {
+          const el = document.createElement('div');
+          el.dataset.pstep = i;
+          el.className = 'p-3 rounded-xl bg-studio-card border border-studio-border text-center font-extrabold text-sm text-cyan-300 cursor-pointer';
+          el.textContent = st.label;
+          el.addEventListener('click', () => { st.notes.forEach(m => triggerPianoNote(m, 0.85, 'Guida')); });
+          wrap.appendChild(el);
+        });
+      }
+      function evalPianoLessonHit(midi) {
+        const les = PIANO_LESSONS[currentPianoLessonId];
+        const cur = les.steps[(pianoLessonIdx - 1 + les.steps.length) % les.steps.length];
+        document.getElementById('piano-lesson-feedback').textContent = cur.notes.includes(midi) ? '✓ Nota corretta!' : '• Guarda i tasti illuminati in blu';
+      }
+      function startPianoLesson() {
+        ensureAudio(); const les = PIANO_LESSONS[currentPianoLessonId], bpm = parseInt(document.getElementById('piano-lesson-bpm').value, 10);
+        pianoLessonPlaying = true; pianoLessonIdx = 0; document.getElementById('piano-lesson-play-btn').textContent = '■ Stop';
+        pianoLessonTimer = setInterval(() => {
+          clearPianoGuides();
+          const i = pianoLessonIdx % les.steps.length, st = les.steps[i];
+          document.querySelectorAll('[data-pstep]').forEach(el => el.classList.toggle('ring-2', parseInt(el.dataset.pstep, 10) === i));
+          st.notes.forEach(m => {
+            const k = document.querySelector(`[data-piano-note="${m}"]`); if (k) k.classList.add('guide');
+            if (!pianoLessonFollow) playPianoSound(m, 0.8, 0.65);
+          });
+          pianoLessonIdx++;
+        }, (60 / bpm) * 1000);
+      }
+      function stopPianoLesson() { pianoLessonPlaying = false; clearInterval(pianoLessonTimer); clearPianoGuides(); document.getElementById('piano-lesson-play-btn').textContent = '▶ Ascolta Sequenza'; }
+      document.getElementById('piano-lesson-play-btn').addEventListener('click', () => pianoLessonPlaying ? stopPianoLesson() : startPianoLesson());
+      document.getElementById('piano-lesson-bpm').addEventListener('input', e => { document.getElementById('piano-lesson-bpm-val').textContent = e.target.value; if (pianoLessonPlaying) { stopPianoLesson(); startPianoLesson(); } });
+      document.getElementById('piano-lesson-follow-btn').addEventListener('click', e => { pianoLessonFollow = !pianoLessonFollow; e.target.textContent = `🎯 Suona Sopra: ${pianoLessonFollow ? 'ON' : 'OFF'}`; });
+
+      // Controlli Pianola Libera
+      document.querySelectorAll('.piano-voice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pianoVoice = btn.dataset.voice;
+          document.querySelectorAll('.piano-voice-btn').forEach(b => {
+            b.className = b === btn
+              ? 'piano-voice-btn flex-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 cursor-pointer'
+              : 'piano-voice-btn flex-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-studio-card text-slate-400 border border-studio-border hover:text-white cursor-pointer';
+          });
+        });
+      });
+      document.getElementById('piano-vol').addEventListener('input', e => pianoMasterVol = parseFloat(e.target.value));
+      document.getElementById('piano-sustain-btn').addEventListener('click', e => {
+        pianoSustain = !pianoSustain;
+        e.target.textContent = `Sustain: ${pianoSustain ? 'ON' : 'OFF'}`;
+        e.target.className = pianoSustain ? 'px-3 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-500/50 text-xs font-bold text-cyan-300 cursor-pointer' : 'px-3 py-1.5 rounded-xl bg-studio-card border border-studio-border text-xs font-semibold text-slate-300 cursor-pointer';
+      });
+
+      let pMetroRun = false, pMetroTimer = null, pMetroBeat = 0;
+      document.getElementById('pmetro-toggle-btn').addEventListener('click', () => {
+        ensureAudio();
+        if (pMetroRun) { clearInterval(pMetroTimer); pMetroRun = false; document.getElementById('pmetro-toggle-btn').textContent = '▶ Start'; return; }
+        const bpm = parseInt(document.getElementById('pmetro-bpm').value, 10); pMetroBeat = 0; pMetroRun = true;
+        document.getElementById('pmetro-toggle-btn').textContent = '■ Stop';
+        pMetroTimer = setInterval(() => {
+          const b = (pMetroBeat++ % 4) + 1; playClick(b === 1, 0.5);
+          document.getElementById('pmetro-beat-num').textContent = b;
+          const r = document.getElementById('pmetro-pulse-ring'); r.classList.remove('pulse-ring'); void r.offsetWidth; r.classList.add('pulse-ring');
+        }, (60 / bpm) * 1000);
+      });
+      document.getElementById('pmetro-bpm').addEventListener('input', e => document.getElementById('pmetro-bpm-val').textContent = `${e.target.value} BPM`);
+
+      let pianoIsRec = false, pianoRecStart = 0, pianoRecDur = 4800, pianoRecNotes = [], pianoRecTimeout = null;
+      document.getElementById('prec-record-btn').addEventListener('click', () => {
+        if (pianoIsRec) { pianoIsRec = false; clearTimeout(pianoRecTimeout); document.getElementById('prec-record-btn').textContent = '● Registra'; return; }
+        const bars = parseInt(document.getElementById('prec-bars').value, 10), bpm = parseInt(document.getElementById('pmetro-bpm').value, 10);
+        pianoRecDur = bars * 4 * (60 / bpm) * 1000; pianoRecNotes = []; pianoIsRec = true; pianoRecStart = performance.now();
+        document.getElementById('prec-record-btn').textContent = '■ Stop';
+        pianoRecTimeout = setTimeout(() => { pianoIsRec = false; document.getElementById('prec-record-btn').textContent = '● Registra'; document.getElementById('prec-status').textContent = `Salvato • ${pianoRecNotes.length} note`; }, pianoRecDur);
+      });
+      document.getElementById('prec-play-btn').addEventListener('click', () => pianoRecNotes.forEach(n => setTimeout(() => triggerPianoNote(n.midi, n.velocity, 'Loop'), n.offset)));
+      document.getElementById('prec-clear-btn').addEventListener('click', () => { pianoRecNotes = []; document.getElementById('prec-status').textContent = 'Pronto • 0 note registrate'; });
+
+      // ============================================================
+      // 10. PARSER BINARIO SMF CONDIVISO & CARICA MIDI (DRUM + PIANO)
+      // ============================================================
+      const GM_DRUM_FALLBACK = { 35:'kick',36:'kick',38:'snare',40:'snare',42:'hihat_c',44:'hihat_c',46:'hihat_o',41:'floor',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',49:'crash',57:'crash',51:'ride',59:'ride' };
+      function fmtTime(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+
+      function parseSMF(buf) {
+        const data = new Uint8Array(buf), view = new DataView(buf); let off = 0;
+        const rStr = n => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(data[off + i]); off += n; return s; };
+        const rVLQ = () => { let v = 0; while (off < data.length) { const b = data[off++]; v = (v << 7) | (b & 0x7f); if (!(b & 0x80)) break; } return v; };
+        if (rStr(4) !== 'MThd') throw new Error('File MIDI non valido (MThd mancante).');
+        const hLen = view.getUint32(off); off += 4; off += 2; const nTrk = view.getUint16(off); off += 2; const div = view.getUint16(off); off += 2;
+        if (hLen > 6) off += hLen - 6;
+        if (div & 0x8000) throw new Error('SMPTE non supportato.');
+        const tempos = [], raw = [];
+        for (let t = 0; t < nTrk && off < data.length; t++) {
+          const cid = rStr(4), clen = view.getUint32(off); off += 4; const end = Math.min(data.length, off + clen);
+          if (cid !== 'MTrk') { off = end; continue; }
+          let tick = 0, run = 0;
+          while (off < end) {
+            tick += rVLQ(); if (off >= end) break;
+            let st = data[off]; if (st < 0x80) st = run; else { off++; if (st < 0xf0) run = st; }
+            if (st === 0xff) { const mt = data[off++], ml = rVLQ(); if (mt === 0x51 && ml === 3) tempos.push({ tick, us: (data[off]<<16)|(data[off+1]<<8)|data[off+2] }); off += ml; }
+            else if (st === 0xf0 || st === 0xf7) { off += rVLQ(); }
+            else {
+              const tp = st & 0xf0, ch = st & 0x0f;
+              if (tp === 0x90) { const n = data[off++], v = data[off++]; if (v > 0) raw.push({ tick, ch, note: n, vel: v }); }
+              else if (tp === 0x80 || tp === 0xa0 || tp === 0xb0 || tp === 0xe0) off += 2;
+              else if (tp === 0xc0 || tp === 0xd0) off += 1;
+              else off++;
+            }
+          }
+          off = end;
+        }
+        tempos.sort((a, b) => a.tick - b.tick); if (!tempos.length || tempos[0].tick > 0) tempos.unshift({ tick: 0, us: 500000 });
+        let acc = 0; tempos.forEach((ev, i) => { if (i > 0) acc += ((ev.tick - tempos[i-1].tick) / div) * (tempos[i-1].us / 1000); ev.ms = acc; });
+        const t2ms = tk => { let seg = tempos[0]; for (let i = 1; i < tempos.length; i++) if (tempos[i].tick <= tk) seg = tempos[i]; else break; return seg.ms + ((tk - seg.tick) / div) * (seg.us / 1000); };
+        const chSet = new Set(); const notes = raw.map(n => { chSet.add(n.ch); return { ...n, timeMs: t2ms(n.tick) }; }).sort((a, b) => a.timeMs - b.timeMs);
+        return { channels: Array.from(chSet).sort((a, b) => a - b), bpm: Math.round(60000000 / tempos[0].us), notes, durationMs: notes.length ? notes[notes.length - 1].timeMs + 1500 : 0 };
+      }
+
+      // ---- DRUM MIDI PLAYER ----
+      const dmCanvas = document.getElementById('midi-highway-canvas'), dmCtx = dmCanvas.getContext('2d');
+      let dMidiData = null, dMidiNotes = [], drumMidiPlaying = false, dMidiPaused = false, dMidiGuide = true, dMidiSpeed = 1, dMidiTime = 0, dMidiLast = 0, dMidiDur = 0, dMidiRaf = null;
+      let dmScore = 0, dmCombo = 0, dmTotal = 0, dmGood = 0;
+
+      function resizeDrumMidiCanvas() {
+        const r = dmCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const dpr = window.devicePixelRatio || 1; dmCanvas.width = r.width * dpr; dmCanvas.height = r.height * dpr;
+        dmCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDrumHighway(dMidiTime, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed);
+      }
+      function rebuildDrumMidi() {
+        if (!dMidiData) return;
+        const sel = document.getElementById('midi-channel-select').value;
+        const ch = sel === 'auto' ? (dMidiData.channels.includes(9) ? 9 : dMidiData.channels[0]) : parseInt(sel, 10);
+        dMidiNotes = []; let mx = 0;
+        dMidiData.notes.forEach(n => {
+          if (n.ch !== ch) return;
+          const learned = DEFAULT_PADS.find(p => drumMidiMap[p.id] === n.note);
+          const padId = learned ? learned.id : GM_DRUM_FALLBACK[n.note];
+          if (!padId) return;
+          const t = n.timeMs + 1200; if (t > mx) mx = t;
+          dMidiNotes.push({ padId, time: t, velocity: Math.max(0.15, n.vel / 127), judged: false, guidePlayed: false });
+        });
+        dMidiDur = mx ? mx + 1500 : dMidiData.durationMs;
+        document.getElementById('midi-meta-notes').textContent = dMidiNotes.length;
+        document.getElementById('midi-meta-duration').textContent = fmtTime(dMidiDur);
+        document.getElementById('midi-time-total').textContent = fmtTime(dMidiDur);
+        document.getElementById('midi-highway-status').textContent = `Pronto • CH ${ch + 1}`;
+        drawDrumHighway(dMidiTime, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed);
+      }
+      function evalDrumMidiHit(padId) {
+        let best = null, diff = Infinity;
+        for (const n of dMidiNotes) if (!n.judged && n.padId === padId) { const d = Math.abs(n.time - dMidiTime); if (d < diff && d <= 210) { best = n; diff = d; } }
+        if (!best) return; best.judged = true; dmTotal++;
+        if (diff <= 75) { dmScore += 100 + dmCombo * 5; dmCombo++; dmGood++; popJudgment('midi-judgment-layer', 'PERFETTO!', 'text-cyan-300'); }
+        else if (diff <= 145) { dmScore += 60 + dmCombo * 2; dmCombo++; dmGood++; popJudgment('midi-judgment-layer', 'BUONO', 'text-amber-300'); }
+        else { dmCombo = 0; popJudgment('midi-judgment-layer', 'FUORI TEMPO', 'text-rose-400'); }
+        document.getElementById('midi-stat-score').textContent = dmScore; document.getElementById('midi-stat-combo').textContent = `${dmCombo}x`;
+        document.getElementById('midi-stat-acc').textContent = `${dmTotal ? Math.round(dmGood / dmTotal * 100) : 100}%`;
+      }
+      function drumMidiLoop(ts) {
+        if (!drumMidiPlaying) return;
+        dMidiTime += (ts - dMidiLast) * dMidiSpeed; dMidiLast = ts;
+        dMidiNotes.forEach(n => {
+          if (!n.guidePlayed && dMidiTime >= n.time) { n.guidePlayed = true; if (dMidiGuide) playDrumSound(n.padId, n.velocity * 0.72); }
+          if (!n.judged && dMidiTime - n.time > 220) { n.judged = true; dmTotal++; dmCombo = 0; }
+        });
+        document.getElementById('midi-time-current').textContent = fmtTime(dMidiTime);
+        if (dMidiDur > 0) document.getElementById('midi-seek-bar').value = Math.min(100, dMidiTime / dMidiDur * 100);
+        drawDrumHighway(dMidiTime, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed);
+        if (dMidiDur && dMidiTime >= dMidiDur) { stopDrumMidi(true); showToast('Brano batteria terminato!', 'ok'); return; }
+        dMidiRaf = requestAnimationFrame(drumMidiLoop);
+      }
+      function stopDrumMidi(reset = true) {
+        drumMidiPlaying = false; dMidiPaused = false; if (dMidiRaf) cancelAnimationFrame(dMidiRaf);
+        if (reset) { dMidiTime = 0; document.getElementById('midi-time-current').textContent = '00:00'; document.getElementById('midi-seek-bar').value = 0; dMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); drawDrumHighway(0, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed); }
+      }
+      function handleDrumMidiFile(file) {
+        const rd = new FileReader();
+        rd.onload = e => {
+          try {
+            stopDrumMidi(true); dMidiData = parseSMF(e.target.result);
+            document.getElementById('midi-meta-name').textContent = file.name;
+            document.getElementById('midi-meta-bpm').textContent = `${dMidiData.bpm} BPM`;
+            const sel = document.getElementById('midi-channel-select');
+            sel.innerHTML = `<option value="auto">Auto (${dMidiData.channels.includes(9) ? 'CH 10 Batteria' : 'Primo canale'})</option>` +
+              dMidiData.channels.map(c => `<option value="${c}">Canale ${c + 1}${c === 9 ? ' (Batteria)' : ''}</option>`).join('');
+            dmScore = 0; dmCombo = 0; dmTotal = 0; dmGood = 0; rebuildDrumMidi(); showToast(`Caricato: ${file.name}`, 'ok');
+          } catch (err) { showToast(err.message, 'err'); }
+        };
+        rd.readAsArrayBuffer(file);
+      }
+      document.getElementById('midi-browse-btn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('midi-file-input').click(); });
+      document.getElementById('midi-dropzone').addEventListener('click', () => document.getElementById('midi-file-input').click());
+      document.getElementById('midi-dropzone').addEventListener('dragover', e => e.preventDefault());
+      document.getElementById('midi-dropzone').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) handleDrumMidiFile(e.dataTransfer.files[0]); });
+      document.getElementById('midi-file-input').addEventListener('change', e => { if (e.target.files[0]) handleDrumMidiFile(e.target.files[0]); });
+      document.getElementById('midi-channel-select').addEventListener('change', () => { stopDrumMidi(true); rebuildDrumMidi(); });
+      document.getElementById('midi-speed').addEventListener('input', e => { dMidiSpeed = e.target.value / 100; document.getElementById('midi-speed-val').textContent = `${e.target.value}%`; });
+      document.getElementById('midi-play-btn').addEventListener('click', () => {
+        if (!dMidiData || !dMidiNotes.length) { showToast('Carica prima un file MIDI!', 'warn'); return; }
+        ensureAudio(); if (!dMidiPaused) { dMidiTime = 0; dMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
+        drumMidiPlaying = true; dMidiPaused = false; dMidiLast = performance.now(); dMidiRaf = requestAnimationFrame(drumMidiLoop);
+      });
+      document.getElementById('midi-pause-btn').addEventListener('click', () => { if (!drumMidiPlaying) return; drumMidiPlaying = false; dMidiPaused = true; cancelAnimationFrame(dMidiRaf); });
+      document.getElementById('midi-stop-btn').addEventListener('click', () => stopDrumMidi(true));
+      document.getElementById('midi-guide-btn').addEventListener('click', e => { dMidiGuide = !dMidiGuide; e.target.textContent = dMidiGuide ? '🔊 Guida Audio: ON' : '🔇 Guida Audio: OFF'; });
+      document.getElementById('midi-seek-bar').addEventListener('input', e => {
+        if (!dMidiDur) return; dMidiTime = (e.target.value / 100) * dMidiDur;
+        dMidiNotes.forEach(n => { n.guidePlayed = n.time < dMidiTime; n.judged = n.time < dMidiTime - 220; });
+        document.getElementById('midi-time-current').textContent = fmtTime(dMidiTime); drawDrumHighway(dMidiTime, dmCtx, dmCanvas, dMidiNotes, '#f59e0b', 2600 / dMidiSpeed);
+      });
+
+      // ---- PIANO MIDI PLAYER ----
+      const pmCanvas = document.getElementById('pmidi-highway-canvas'), pmCtx = pmCanvas.getContext('2d');
+      let pMidiData = null, pMidiNotes = [], pianoMidiPlaying = false, pMidiPaused = false, pMidiGuide = true, pMidiSpeed = 1, pMidiTime = 0, pMidiLast = 0, pMidiDur = 0, pMidiRaf = null;
+      let pmScore = 0, pmCombo = 0, pmTotal = 0, pmGood = 0;
+
+      function resizePianoMidiCanvas() {
+        const r = pmCanvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return;
+        const dpr = window.devicePixelRatio || 1; pmCanvas.width = r.width * dpr; pmCanvas.height = r.height * dpr;
+        pmCtx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPianoHighway(pMidiTime, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed);
+      }
+      function rebuildPianoMidi() {
+        if (!pMidiData) return;
+        const sel = document.getElementById('pmidi-channel-select').value;
+        const melodicChannels = pMidiData.channels.filter(c => c !== 9);
+        const ch = sel === 'auto' ? (melodicChannels[0] ?? pMidiData.channels[0]) : parseInt(sel, 10);
+        pMidiNotes = []; let mx = 0;
+        pMidiData.notes.forEach(n => {
+          if (n.ch !== ch) return;
+          // Riporta note fuori dal range C3-C5 nell'ottava visibile
+          let midi = n.note;
+          while (midi < 48) midi += 12;
+          while (midi > 72) midi -= 12;
+          const t = n.timeMs + 1200; if (t > mx) mx = t;
+          pMidiNotes.push({ midi, time: t, velocity: Math.max(0.15, n.vel / 127), judged: false, guidePlayed: false });
+        });
+        pMidiDur = mx ? mx + 1500 : pMidiData.durationMs;
+        document.getElementById('pmidi-meta-notes').textContent = pMidiNotes.length;
+        document.getElementById('pmidi-meta-duration').textContent = fmtTime(pMidiDur);
+        document.getElementById('pmidi-time-total').textContent = fmtTime(pMidiDur);
+        document.getElementById('pmidi-highway-status').textContent = `Pronto • CH ${ch + 1}`;
+        drawPianoHighway(pMidiTime, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed);
+      }
+      function evalPianoMidiHit(midi) {
+        let best = null, diff = Infinity;
+        for (const n of pMidiNotes) if (!n.judged && n.midi === midi) { const d = Math.abs(n.time - pMidiTime); if (d < diff && d <= 220) { best = n; diff = d; } }
+        if (!best) return; best.judged = true; pmTotal++;
+        if (diff <= 80) { pmScore += 100 + pmCombo * 5; pmCombo++; pmGood++; popJudgment('pmidi-judgment-layer', 'PERFETTO!', 'text-cyan-300'); }
+        else if (diff <= 150) { pmScore += 60 + pmCombo * 2; pmCombo++; pmGood++; popJudgment('pmidi-judgment-layer', 'BUONO', 'text-sky-300'); }
+        else { pmCombo = 0; popJudgment('pmidi-judgment-layer', 'FUORI TEMPO', 'text-rose-400'); }
+        document.getElementById('pmidi-stat-score').textContent = pmScore; document.getElementById('pmidi-stat-combo').textContent = `${pmCombo}x`;
+        document.getElementById('pmidi-stat-acc').textContent = `${pmTotal ? Math.round(pmGood / pmTotal * 100) : 100}%`;
+      }
+      function pianoMidiLoop(ts) {
+        if (!pianoMidiPlaying) return;
+        pMidiTime += (ts - pMidiLast) * pMidiSpeed; pMidiLast = ts;
+        pMidiNotes.forEach(n => {
+          if (!n.guidePlayed && pMidiTime >= n.time) { n.guidePlayed = true; if (pMidiGuide) playPianoSound(n.midi, n.velocity * 0.72, 0.45); }
+          if (!n.judged && pMidiTime - n.time > 230) { n.judged = true; pmTotal++; pmCombo = 0; }
+        });
+        document.getElementById('pmidi-time-current').textContent = fmtTime(pMidiTime);
+        if (pMidiDur > 0) document.getElementById('pmidi-seek-bar').value = Math.min(100, pMidiTime / pMidiDur * 100);
+        drawPianoHighway(pMidiTime, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed);
+        if (pMidiDur && pMidiTime >= pMidiDur) { stopPianoMidi(true); showToast('Brano pianola terminato!', 'ok'); return; }
+        pMidiRaf = requestAnimationFrame(pianoMidiLoop);
+      }
+      function stopPianoMidi(reset = true) {
+        pianoMidiPlaying = false; pMidiPaused = false; if (pMidiRaf) cancelAnimationFrame(pMidiRaf);
+        if (reset) { pMidiTime = 0; document.getElementById('pmidi-time-current').textContent = '00:00'; document.getElementById('pmidi-seek-bar').value = 0; pMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); drawPianoHighway(0, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed); }
+      }
+      function handlePianoMidiFile(file) {
+        const rd = new FileReader();
+        rd.onload = e => {
+          try {
+            stopPianoMidi(true); pMidiData = parseSMF(e.target.result);
+            document.getElementById('pmidi-meta-name').textContent = file.name;
+            document.getElementById('pmidi-meta-bpm').textContent = `${pMidiData.bpm} BPM`;
+            const sel = document.getElementById('pmidi-channel-select');
+            sel.innerHTML = `<option value="auto">Auto (esclude CH 10)</option>` +
+              pMidiData.channels.map(c => `<option value="${c}">Canale ${c + 1}${c === 9 ? ' (Batteria)' : ''}</option>`).join('');
+            pmScore = 0; pmCombo = 0; pmTotal = 0; pmGood = 0; rebuildPianoMidi(); showToast(`Caricato: ${file.name}`, 'ok');
+          } catch (err) { showToast(err.message, 'err'); }
+        };
+        rd.readAsArrayBuffer(file);
+      }
+      document.getElementById('pmidi-browse-btn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('pmidi-file-input').click(); });
+      document.getElementById('pmidi-dropzone').addEventListener('click', () => document.getElementById('pmidi-file-input').click());
+      document.getElementById('pmidi-dropzone').addEventListener('dragover', e => e.preventDefault());
+      document.getElementById('pmidi-dropzone').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) handlePianoMidiFile(e.dataTransfer.files[0]); });
+      document.getElementById('pmidi-file-input').addEventListener('change', e => { if (e.target.files[0]) handlePianoMidiFile(e.target.files[0]); });
+      document.getElementById('pmidi-channel-select').addEventListener('change', () => { stopPianoMidi(true); rebuildPianoMidi(); });
+      document.getElementById('pmidi-speed').addEventListener('input', e => { pMidiSpeed = e.target.value / 100; document.getElementById('pmidi-speed-val').textContent = `${e.target.value}%`; });
+      document.getElementById('pmidi-play-btn').addEventListener('click', () => {
+        if (!pMidiData || !pMidiNotes.length) { showToast('Carica prima un file MIDI!', 'warn'); return; }
+        ensureAudio(); if (!pMidiPaused) { pMidiTime = 0; pMidiNotes.forEach(n => { n.judged = false; n.guidePlayed = false; }); }
+        pianoMidiPlaying = true; pMidiPaused = false; pMidiLast = performance.now(); pMidiRaf = requestAnimationFrame(pianoMidiLoop);
+      });
+      document.getElementById('pmidi-pause-btn').addEventListener('click', () => { if (!pianoMidiPlaying) return; pianoMidiPlaying = false; pMidiPaused = true; cancelAnimationFrame(pMidiRaf); });
+      document.getElementById('pmidi-stop-btn').addEventListener('click', () => stopPianoMidi(true));
+      document.getElementById('pmidi-guide-btn').addEventListener('click', e => { pMidiGuide = !pMidiGuide; e.target.textContent = pMidiGuide ? '🔊 Guida Audio: ON' : '🔇 Guida Audio: OFF'; });
+      document.getElementById('pmidi-seek-bar').addEventListener('input', e => {
+        if (!pMidiDur) return; pMidiTime = (e.target.value / 100) * pMidiDur;
+        pMidiNotes.forEach(n => { n.guidePlayed = n.time < pMidiTime; n.judged = n.time < pMidiTime - 220; });
+        document.getElementById('pmidi-time-current').textContent = fmtTime(pMidiTime); drawPianoHighway(pMidiTime, pmCtx, pmCanvas, pMidiNotes, 2600 / pMidiSpeed);
+      });
+
+      window.addEventListener('resize', () => {
+        resizeDrumCanvas(); resizeDrumMidiCanvas(); resizePianoCanvas(); resizePianoMidiCanvas();
+      });
+
+      // ============================================================
+      // 11. AVVIO
+      // ============================================================
+      window.addEventListener('load', () => {
+        renderDrumKit();
+        renderPianoKeyboard();
+        renderDrumLessons();
+        renderSequencer();
+        renderPianoLessons();
+        renderPianoLessonSteps();
+        buildDrumGameNotes();
+        buildPianoGameNotes();
+        updateThemeAndTabs();
+      });
+    })();
+  </script>
+</body>
+</html>
